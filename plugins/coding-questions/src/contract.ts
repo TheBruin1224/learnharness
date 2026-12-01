@@ -18,7 +18,7 @@ export const practiceInstructions = "When a practice problem calls for writing o
 
 export const definition = {
   id: QUESTION_TYPE_ID,
-  label: "Coding question",
+  label: "编程题",
   contractVersion: 1,
   showThinking: true,
   questionSchema: {
@@ -62,7 +62,7 @@ export const definition = {
 
 export const problemDefinition = {
   id: PROBLEM_TYPE_ID,
-  label: "Coding problem",
+  label: "编程练习",
   contractVersion: 1,
   tool: {
     toolName: "coding_problem",
@@ -83,11 +83,11 @@ export const problemDefinition = {
 
 /** Narrow the public plain-schema payload without relying on a TypeBox-only static brand. */
 export function readTests(payload: unknown): CodingTests {
-  if (payload === null || typeof payload !== "object" || Array.isArray(payload)) throw new Error("Coding question payload is unavailable.");
+  if (payload === null || typeof payload !== "object" || Array.isArray(payload)) throw new Error("编程题数据不可用。");
   const tests = (payload as Record<string, unknown>).tests;
-  if (tests === null || typeof tests !== "object" || Array.isArray(tests)) throw new Error("Coding question test recipe is unavailable.");
+  if (tests === null || typeof tests !== "object" || Array.isArray(tests)) throw new Error("编程题的测试配置不可用。");
   const recipe = tests as Record<string, unknown>;
-  if (typeof recipe.program !== "string" || !/\S/.test(recipe.program) || !Array.isArray(recipe.args) || !recipe.args.every(arg => typeof arg === "string") || typeof recipe.code !== "string" || !/\S/.test(recipe.code)) throw new Error("Coding question test recipe is invalid.");
+  if (typeof recipe.program !== "string" || !/\S/.test(recipe.program) || !Array.isArray(recipe.args) || !recipe.args.every(arg => typeof arg === "string") || typeof recipe.code !== "string" || !/\S/.test(recipe.code)) throw new Error("编程题的测试配置无效。");
   return { program: recipe.program, args: recipe.args, code: recipe.code };
 }
 

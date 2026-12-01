@@ -10,18 +10,18 @@ export interface Reference {
 }
 /** Only the host-selected, learner-facing projection is consumed here. */
 export function referenceFor(input: PluginSessionViewInput): Reference | undefined {
-  if (input.type === "thinking") return { label: "Problem", question: input.problem.statement, options: [], multiple: false };
+  if (input.type === "thinking") return { label: "题目", question: input.problem.statement, options: [], multiple: false };
   if (input.type !== "answer" || !input.revealed || !input.available) return undefined;
   const question = input.question;
   const tool = question.occurrence.toolName;
-  const label = tool === "probe" ? "Probe" : tool === "recall" ? "Recall" : question.kind === "quiz"
-    ? question.questionType === "predict" ? "Prediction" : "Check" : question.kind === "explain" ? "Explain" : "Question";
+  const label = tool === "probe" ? "摸底" : tool === "recall" ? "回忆" : question.kind === "quiz"
+    ? question.questionType === "predict" ? "预测" : "检验" : question.kind === "explain" ? "阐述" : "问题";
   return {
     label, question: question.question, context: question.context, multiple: question.mode === "multi-select",
     options: question.mode === "text" ? [] : question.options.map(option => ({ label: option.label,
       ...(question.kind !== "quiz" && option.description ? { description: option.description } : {}) })),
-    ...(question.mode !== "text" && question.kind === "quiz" ? { extra: "I don't know" } :
-      question.mode !== "text" && question.kind === "ask" ? { extra: "Other…" } : {}),
+    ...(question.mode !== "text" && question.kind === "quiz" ? { extra: "我不知道" } :
+      question.mode !== "text" && question.kind === "ask" ? { extra: "其他…" } : {}),
   };
 }
 export function mountReference(root: HTMLElement, ctx: PluginFrontendContext, reference: Reference, signal: AbortSignal): {
@@ -31,7 +31,7 @@ export function mountReference(root: HTMLElement, ctx: PluginFrontendContext, re
   const slots: HTMLElement[] = [];
   const label = document.createElement("div");
   label.className = "drawing-pad-reference-label";
-  label.textContent = reference.label + (reference.multiple ? " · select all that apply" : "");
+  label.textContent = reference.label + (reference.multiple ? " · 可多选" : "");
   root.append(label);
   const markdown = (parent: HTMLElement, text: string, className: string) => {
     if (!text) return;

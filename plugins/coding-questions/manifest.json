@@ -4,7 +4,7 @@
   "name": "Coding questions",
   "version": "0.1.0",
   "minAppVersion": "0.4.1",
-  "description": "Teaching questions and coding practice with syntax highlighting and automatic tests using your installed tools. Runs local code with your user permissions; not sandboxed.",
+  "description": "教学提问与编程练习，带语法高亮，并使用你已安装的工具自动运行测试。代码以你的用户权限在本机运行；并非沙箱。",
   "main": "main.js",
   "backend": "backend.cjs",
   "styles": "styles.css"

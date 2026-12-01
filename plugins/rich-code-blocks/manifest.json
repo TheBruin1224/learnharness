@@ -1,10 +1,10 @@
 {
   "apiVersion": 1,
   "id": "rich-code-blocks",
-  "name": "Rich code blocks",
+  "name": "富代码块",
   "version": "0.1.0",
   "minAppVersion": "0.4.1",
-  "description": "Static chemical structures, musical notation and technical diagrams from SMILES, ABC and TikZ code blocks.",
+  "description": "由 SMILES、ABC 和 TikZ 代码块生成的静态化学结构、乐谱与技术图。",
   "main": "main.js",
   "backend": "backend.cjs",
   "styles": "styles.css"

@@ -11,10 +11,10 @@ export function PluginSettingsPage({ plugin }: { plugin: FrontendPlugin }) {
 	const name = info.manifest?.name ?? info.id;
 	return <SettingsSection title={name} testid={`section-plugin-${info.id}`}>
 		{plugin.error && <p role="alert" className="break-words text-xs text-destructive">{plugin.error}</p>}
-		{plugin.phase === "loading" ? <p role="status" className="text-xs text-muted-foreground">Loading plugin settings…</p>
-			: plugin.phase === "error" ? !plugin.error && <p role="alert" className="text-xs text-destructive">Plugin settings could not be loaded.</p>
-				: !settings ? <p className="text-xs text-muted-foreground">No settings available.</p>
-					: typeof settings === "function" ? <PluginMountPoint pluginId={info.id} mount={settings} label={`${name} settings`} />
+		{plugin.phase === "loading" ? <p role="status" className="text-xs text-muted-foreground">正在加载插件设置…</p>
+			: plugin.phase === "error" ? !plugin.error && <p role="alert" className="text-xs text-destructive">无法加载插件设置。</p>
+				: !settings ? <p className="text-xs text-muted-foreground">暂无可用设置。</p>
+					: typeof settings === "function" ? <PluginMountPoint pluginId={info.id} mount={settings} label={`${name} 设置`} />
 						: <PluginSettingsRows schema={settings} />}
 	</SettingsSection>;
 }

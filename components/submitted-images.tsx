@@ -16,11 +16,11 @@ export function SubmittedImages({ images }: { images?: readonly Readonly<ImageCo
 			const preview = (
 				// Native accepted bytes have no remote optimization or re-encoding.
 				// eslint-disable-next-line @next/next/no-img-element
-				<img src={src} alt="Submitted image" draggable={false} className="block h-auto max-w-full opacity-100"
+				<img src={src} alt="提交的图片" draggable={false} className="block h-auto max-w-full opacity-100"
 					style={{ maxHeight: previewSize, maxWidth: `min(100%, ${previewSize})` }} />
 			);
 			return <figure key={index} className="mx-auto my-3 w-fit max-w-full">
-				{viewer?.openImage ? <button type="button" className="block max-w-full cursor-zoom-in" aria-label="Open submitted image fullscreen"
+				{viewer?.openImage ? <button type="button" className="block max-w-full cursor-zoom-in" aria-label="全屏查看提交的图片"
 					onClick={event => {
 						const element = event.currentTarget.querySelector("img");
 						if (element?.naturalWidth && element.naturalHeight) viewer.openImage?.({ src, width: element.naturalWidth, height: element.naturalHeight });

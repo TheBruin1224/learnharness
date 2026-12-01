@@ -75,7 +75,7 @@ export function runningWorkBlocker(chatId: string): Extract<ChatDeleteOutcome, {
 			ok: false,
 			status: 409,
 			code: "turn_in_flight",
-			error: "A turn is running in this session — try again when it finishes",
+			error: "此会话有回合正在进行——等它结束后再试",
 			jobIds: [],
 		};
 	}
@@ -156,11 +156,11 @@ export function deleteIdleChatRecord(chatId: string): Extract<ChatDeleteOutcome,
 	if (!stores.chatStore.getChat(chatId)) return { ok: false, status: 404, code: "not_found", error: "No such session" };
 	const blocker = runningWorkBlocker(chatId);
 	if (blocker) return blocker;
-	if (extractionStatuses().some((run) => run.chatId === chatId)) return { ok: false, status: 503, code: "extraction_winding_down", error: "The session's extraction is still winding down — try again in a moment" };
+	if (extractionStatuses().some((run) => run.chatId === chatId)) return { ok: false, status: 503, code: "extraction_winding_down", error: "该会话的提取正在收尾——请稍后再试" };
 	finishChatRecordDeletion(chatId);
 	// ChatStore can swallow unlink failures. Do not tell source deletion to
 	// discard placement/folders while the conversation still exists.
-	if (stores.chatStore.getChat(chatId)) throw new Error("Could not remove the selected session record.");
+	if (stores.chatStore.getChat(chatId)) throw new Error("无法移除所选会话记录。");
 	return { ok: true };
 }
 

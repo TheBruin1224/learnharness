@@ -932,7 +932,7 @@ describe("canonical persistence failures", () => {
 				});
 				return agent;
 			});
-			assert.equal(eventsOf(body).find(e => e.type === "error")?.errorText, "An error occurred.");
+			assert.equal(eventsOf(body).find(e => e.type === "error")?.errorText, "发生错误。");
 			assert.ok(chatStore.getChat(chat.id)!.messages.some(m => m.id === steer.id), "the steer was saved before bookkeeping failed");
 			const delivered: LhMessage[] = [];
 			const next = { steer: (message: LhMessage) => delivered.push(message), state: { model: { provider: "faux" } } } as unknown as Parameters<typeof registerLiveAgent>[1];
@@ -1022,7 +1022,7 @@ describe("renameChat (the header's click-to-edit title)", () => {
 		const chat = chatStore.createChat("keep me");
 		createdChats.push(chat.id);
 		const renamed = chatStore.renameChat(chat.id, "   ");
-		assert.equal(renamed.title, "Untitled session");
+		assert.equal(renamed.title, "未命名会话");
 	});
 });
 

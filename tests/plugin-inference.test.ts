@@ -158,7 +158,7 @@ test("every model is explicit and available: missing, unknown, removed keys and 
 	await assert.rejects(f.adapter.engineFor(spec, "automatic" as never), /purpose/);
 	await assert.rejects(f.adapter.engineFor({ ...spec, thinkingLevel: "guess" as never }, "user"), /thinkingLevel/);
 	const fallback = createPluginInference({ signal: f.signal.signal, dataDirectory: f.directory }, { ...f.deps, engineForSpec: () => ({ model: { provider: "another-provider", id: "another-model" } as never, streamFn: () => { throw new Error("must not run"); } }) });
-	await assert.rejects(fallback.engineFor(spec, "user"), /explicitly selected model/);
+	await assert.rejects(fallback.engineFor(spec, "user"), /显式选择的模型/);
 	f.removeKey();
 	await assert.rejects(f.adapter.engineFor(spec, "user"), (error: unknown) => (error as { code?: string }).code === "provider_key_missing");
 	assert.equal(f.calls.length, 0);
@@ -242,9 +242,9 @@ test("activation and caller abort cancel in-flight waits and disable future work
 		assert.equal(transportSignal?.aborted, true);
 		assert.deepEqual(ledger(f.directory), []);
 		if (mode === "activation") {
-			await assert.rejects(f.adapter.inference.catalog(), /cancelled or disabled/);
-			await assert.rejects(f.adapter.engineFor(spec, "user"), /cancelled or disabled/);
-			await assert.rejects(f.adapter.inference.complete(request()), /cancelled or disabled/);
+			await assert.rejects(f.adapter.inference.catalog(), /已取消或被禁用/);
+			await assert.rejects(f.adapter.engineFor(spec, "user"), /已取消或被禁用/);
+			await assert.rejects(f.adapter.inference.complete(request()), /已取消或被禁用/);
 		}
 	}
 });
@@ -355,12 +355,12 @@ test("dispatch-time host refusals retain safe Error.message while cancellation r
 		const events = await collect(held.streamFn(held.model, normalizeContext({ messages: [] }), {}));
 		const final = (events.at(-1) as { error: AssistantMessage }).error;
 		assert.equal(final.stopReason, "error");
-		assert.equal(final.errorMessage, thrown instanceof Error ? thrown.message : "Plugin inference transport failed or ended without a terminal response");
+		assert.equal(final.errorMessage, thrown instanceof Error ? thrown.message : "插件推理传输失败或未收到终止响应");
 	}
 	f.signal.abort();
 	const aborted = await collect(engine.streamFn(engine.model, normalizeContext({ messages: [] }), {}));
 	assert.equal((aborted.at(-1) as { error: AssistantMessage }).error.stopReason, "aborted");
-	assert.equal((aborted.at(-1) as { error: AssistantMessage }).error.errorMessage, "Plugin inference cancelled or disabled");
+	assert.equal((aborted.at(-1) as { error: AssistantMessage }).error.errorMessage, "插件推理已取消或被禁用");
 	await assert.rejects(f.adapter.engineFor(spec, "user"), (error: unknown) => error instanceof Error && error.name === "AbortError");
 });
 

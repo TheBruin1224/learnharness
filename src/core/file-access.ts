@@ -18,16 +18,16 @@ export type FileAccessSettingsResult =
 /** Security-sensitive preferences use the SAME strict read/write parser:
  * malformed policy must not disappear into a default-unrestricted value. */
 export function parseFileAccessSettings(raw: unknown): FileAccessSettingsResult {
-	if (!raw || typeof raw !== "object" || Array.isArray(raw)) return { ok: false, error: "fileAccess must be an object" };
+	if (!raw || typeof raw !== "object" || Array.isArray(raw)) return { ok: false, error: "fileAccess 必须是对象" };
 	const value = raw as Record<string, unknown>;
 	if (Object.keys(value).some((key) => key !== "restricted" && key !== "folders")) {
-		return { ok: false, error: "fileAccess contains unsupported fields" };
+		return { ok: false, error: "fileAccess 包含不支持的字段" };
 	}
 	if (value.restricted !== undefined && typeof value.restricted !== "boolean") {
-		return { ok: false, error: "fileAccess.restricted must be a boolean" };
+		return { ok: false, error: "fileAccess.restricted 必须是布尔值" };
 	}
 	if (value.folders !== undefined && !Array.isArray(value.folders)) {
-		return { ok: false, error: "fileAccess.folders must be an array" };
+		return { ok: false, error: "fileAccess.folders 必须是数组" };
 	}
 	const folders: string[] = [];
 	for (const entry of (value.folders ?? []) as unknown[]) {

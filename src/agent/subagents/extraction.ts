@@ -1410,7 +1410,7 @@ export function createExtractionPipeline(deps: ExtractionPipelineDeps): Extracti
 	async function importNotes(input: NotesImportInput): Promise<EmissionStats> {
 		const id = `src_${crypto.createHash("sha256").update(input.filePath).digest("hex").slice(0, 12)}`;
 		// Acquire BEFORE source upsert: overlapping contents must not alter metadata.
-		if (inFlight.has(id)) throw new NotesImportError("busy", { nodes: 0, chains: 0 }, "This file is already being imported. Try again when it finishes.");
+		if (inFlight.has(id)) throw new NotesImportError("busy", { nodes: 0, chains: 0 }, "此文件已在导入中，等它结束后再试。");
 		inFlight.add(id);
 		try {
 			const importedAt = new Date().toISOString();

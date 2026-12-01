@@ -391,32 +391,32 @@ function refinement(callback: ((context: never) => unknown) | undefined, context
 		// A thenable list is still asynchronous and cannot grant acceptance.
 		if (result !== null && (typeof result === "object" || typeof result === "function") && typeof (result as { then?: unknown }).then === "function") {
 			if (result instanceof Promise) void result.catch(() => {});
-			return ["Plugin question validation must be synchronous."];
+			return ["插件问题的校验必须是同步的。"];
 		}
 		if (Array.isArray(result) && result.every(text)) return [...result];
-		return ["Plugin question validation must synchronously return a list of readable problems or undefined."];
-	} catch { return ["Plugin question validation failed."]; }
+		return ["插件问题的校验必须同步返回可读问题列表或 undefined。"];
+	} catch { return ["插件问题的校验失败。"]; }
 }
 function validateInput(definition: PluginQuestionTypeDefinition, context: { chatId: string; variant: PluginQuestionVariant; input: unknown }): PluginQuestionValidationResult<PluginQuestionInput> {
 	try {
 		const input = clonePluginQuestionJson(context.input);
-		if (!variantOf(context.variant) || !definition[context.variant] || !checkPluginSchema(parametersFor(definition, context.variant), input)) return problems("Question does not satisfy its saved input contract.");
+		if (!variantOf(context.variant) || !definition[context.variant] || !checkPluginSchema(parametersFor(definition, context.variant), input)) return problems("问题不满足其已保存的输入契约。");
 		const accepted = freezePluginQuestionValue(input) as PluginQuestionInput;
 		const errors = refinement(definition.validateQuestion, { chatId: context.chatId, variant: context.variant, contractVersion: definition.contractVersion, input: accepted });
 		return errors.length ? { ok: false, problems: errors } : { ok: true, value: accepted };
-	} catch { return problems("Question must be finite JSON satisfying its input contract."); }
+	} catch { return problems("问题必须是满足其输入契约的有限 JSON。"); }
 }
 function validateAnswer(snapshot: PluginQuestionSnapshot, context: { chatId: string; answer: unknown }, definition?: PluginQuestionTypeDefinition): PluginQuestionValidationResult<JsonValue> {
 	try {
 		const saved = readPluginQuestionSnapshot(snapshot);
-		if (!saved) return problems("Question contract is unreadable.");
+		if (!saved) return problems("问题契约不可读。");
 		const answer = clonePluginQuestionJson(context.answer);
-		if (!schemaAccepts(saved.answerSchema, answer)) return problems("Answer does not satisfy the saved answer contract.");
-		if (saved.requiresAnswerRefinement && (!definition || definition.id !== saved.typeId || definition.contractVersion !== saved.contractVersion || !definition.validateAnswer)) return problems("The required question validation implementation is unavailable.");
+		if (!schemaAccepts(saved.answerSchema, answer)) return problems("回答不满足已保存的回答契约。");
+		if (saved.requiresAnswerRefinement && (!definition || definition.id !== saved.typeId || definition.contractVersion !== saved.contractVersion || !definition.validateAnswer)) return problems("所需的题目校验实现不可用。");
 		const accepted = freezePluginQuestionValue(answer);
 		const errors = saved.requiresAnswerRefinement ? refinement(definition!.validateAnswer, { chatId: context.chatId, questionId: saved.questionId, variant: saved.variant, contractVersion: saved.contractVersion, input: saved.input, answer: accepted }) : [];
 		return errors.length ? { ok: false, problems: errors } : { ok: true, value: accepted };
-	} catch { return problems("Answer must be finite JSON satisfying its saved contract."); }
+	} catch { return problems("回答必须是满足其已保存契约的有限 JSON。"); }
 }
 
 function occurrenceOf(value: unknown): PluginQuestionOccurrence | null {

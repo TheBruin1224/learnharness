@@ -17,7 +17,7 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
 	catch (error) {
 		if (error instanceof SourceDeletionError) return Response.json({ error: error.message, code: error.code }, { status: error.status });
 		if (error instanceof SourceOrganizationInputError) return Response.json({ error: error.message, code: "bad_folder_scope" }, { status: 400 });
-		return Response.json({ error: "Could not finish deleting the folder. Some sessions may already have been removed; refresh or retry.", code: "error" }, { status: 500 });
+		return Response.json({ error: "文件夹删除未能完成，部分会话可能已被移除，请刷新或重试。", code: "error" }, { status: 500 });
 	} finally {
 		emit("sources-changed", {}); emit("chats-changed", {}); emit("activity-changed", {});
 	}

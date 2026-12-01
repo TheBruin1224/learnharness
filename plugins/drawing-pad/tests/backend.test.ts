@@ -132,10 +132,10 @@ it("keeps no-op revisions at the limit and refuses changes before writing or not
     const saved = JSON.stringify(settings) + "\n"; fs.writeFileSync(file, saved); f.start();
     for (const field of ["darkInkColor", "lightInkColor"] as const) {
       assert.deepEqual(f.call("set-ink-color", { [field]: settings[field].toUpperCase() }), settings);
-      assert.throws(() => f.call("set-ink-color", { [field]: "#fedcba" }), /revision limit/);
+      assert.throws(() => f.call("set-ink-color", { [field]: "#fedcba" }), /修订号已达上限/);
     }
     assert.deepEqual(f.call("set-image-scale", { imageScale: 25 }), settings);
-    assert.throws(() => f.call("set-image-scale", { imageScale: 50 }), /revision limit/);
+    assert.throws(() => f.call("set-image-scale", { imageScale: 50 }), /修订号已达上限/);
     assert.deepEqual(f.call("get-settings"), settings); assert.equal(fs.readFileSync(file, "utf8"), saved);
     assert.deepEqual(fs.readdirSync(f.directory), ["settings.json"]); assert.equal(f.events.length, 0);
   } finally { f.close(); }
@@ -180,6 +180,6 @@ it("exposes read-only pose identities, never solutions or learner input", () => 
 it("cleanup is idempotent and captured operations refuse after disable", () => {
   const f = fixture(); try {
     f.start(); const operation = f.handlers.get("get-settings")!; f.stop(); f.stop();
-    assert.equal(f.handlers.size, 0); assert.throws(() => operation(undefined), /disabled/);
+    assert.equal(f.handlers.size, 0); assert.throws(() => operation(undefined), /已停用/);
   } finally { f.close(); }
 });

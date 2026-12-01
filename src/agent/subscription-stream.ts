@@ -8,13 +8,13 @@ import { capturePreparedBackgroundPayload } from "./background-capture.ts";
 
 export function nativeSubscriptionError(provider: string, message: string): string {
 	const label = NATIVE_SUBSCRIPTIONS.find((p) => p.logicalId === provider)?.label ?? "Subscription";
-	const suffix = " No API-key fallback was used.";
-	if (/background/i.test(message)) return `${label} background use is off in this app. Enable it in Providers to run this work.${suffix}`;
-	if (/quota|429|limit/i.test(message)) return `${label} usage limit reached. Check your provider account and try again later.${suffix}`;
-	if (/expired|invalid_grant|401|refresh/i.test(message)) return `${label} authorization could not be refreshed. Retry or reconnect in Providers.${suffix}`;
-	if (/cancel|abort|closed|disconnect/i.test(message)) return `${label} request cancelled or connection closed.${suffix}`;
-	if (/catalog|model|stale|changed/i.test(message)) return `The selected ${label} model or connection is unavailable. Refresh Providers and explicitly choose an available model.${suffix}`;
-	return `${label} request failed. Check the connection, account access and provider limits, then retry.${suffix}`;
+	const suffix = " 未回退使用 API 密钥。";
+	if (/background/i.test(message)) return `${label} 后台使用在本应用中已关闭。请在“提供商”中开启后再运行此工作。${suffix}`;
+	if (/quota|429|limit/i.test(message)) return `${label} 用量已达上限。请检查提供商账户并稍后重试。${suffix}`;
+	if (/expired|invalid_grant|401|refresh/i.test(message)) return `${label} 授权无法刷新。请重试或在“提供商”中重新连接。${suffix}`;
+	if (/cancel|abort|closed|disconnect/i.test(message)) return `${label} 请求已取消或连接已关闭。${suffix}`;
+	if (/catalog|model|stale|changed/i.test(message)) return `所选 ${label} 模型或连接不可用。请刷新“提供商”并明确选择一个可用模型。${suffix}`;
+	return `${label} 请求失败。请检查连接、账户权限与提供商限额后重试。${suffix}`;
 }
 export function subscriptionHistory(context: TranscriptContext, logical: Model<Api>, nativeId: string): TranscriptContext {
 	const messages = transformMessages(context.messages, logical);
@@ -74,11 +74,11 @@ export function nativeSubscriptionStream(provider: Provider, background: () => b
 					check();
 					const message = "partial" in event ? event.partial : event.type === "done" ? event.message : event.error;
 					partial = { ...message, provider: logicalModel.provider };
-					if (event.type === "error") throw new Error(event.error.errorMessage ?? "Native stream failed");
+					if (event.type === "error") throw new Error(event.error.errorMessage ?? "订阅流发生错误。");
 					if (event.type === "done") { if (!terminal) { terminal = true; output.push({ ...event, message: partial }); } }
 					else if (!terminal) output.push({ ...event, partial });
 				}
-				if (!terminal) throw new Error("Native stream ended without a terminal response");
+				if (!terminal) throw new Error("原生流已结束但没有收到终止响应。");
 			} catch (error) {
 				if (terminal) return;
 				if (!committed) { markUnadmittedUsage(partial.usage); lifecycle?.noDispatch(await subscriptionDenial(scope, controller, options?.signal?.aborted === true, purpose)); }

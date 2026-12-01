@@ -133,11 +133,11 @@ export async function runSubagent(tools: AgentTool<any, any>[], opts: SubagentRu
 								aborted = true;
 							break;
 						}
-						if (!usageWasAdmitted(m.usage)) { if (m.stopReason === "error") errorMessage = m.errorMessage ?? "Subagent provider error"; break; }
+						if (!usageWasAdmitted(m.usage)) { if (m.stopReason === "error") errorMessage = m.errorMessage ?? "子智能体提供商出错"; break; }
 						step++;
 						opts.onUsage?.(m.usage);
 						opts.onAssistantMessage?.(m, step);
-						if (m.stopReason === "error") errorMessage = m.errorMessage ?? "Subagent provider error";
+						if (m.stopReason === "error") errorMessage = m.errorMessage ?? "子智能体提供商出错";
 					} else if (event.message.role === "toolResult") {
 						capture?.toolResult(event.message);
 					}

@@ -27,7 +27,7 @@ export interface PluginInferenceAdapter {
 }
 const levels = ["off", "minimal", "low", "medium", "high", "xhigh", "max"];
 const subscription = (provider: string) => provider === "chatgpt" || NATIVE_SUBSCRIPTIONS.some((p) => p.logicalId === provider);
-function abortError(): Error { return new DOMException("Plugin inference cancelled or disabled", "AbortError"); }
+function abortError(): Error { return new DOMException("插件推理已取消或被禁用", "AbortError"); }
 function check(signal: AbortSignal): void { if (signal.aborted) throw abortError(); }
 /** Cancel the wait, not just the eventual transport. Removes listeners on every path. */
 async function bounded<T>(value: PromiseLike<T> | T, signal: AbortSignal): Promise<T> {
@@ -49,9 +49,9 @@ function purposeOf(purpose: PluginCallPurpose): PluginCallPurpose {
 function failure(engine: PiEngine, partial: AssistantMessage | undefined, aborted: boolean, error?: unknown): AssistantMessage {
 	return { ...(partial ?? { role: "assistant", api: engine.model.api, provider: engine.model.provider, model: engine.model.id,
 		content: [], timestamp: Date.now(), usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, totalTokens: 0, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } } }),
-		stopReason: aborted ? "aborted" : "error", errorMessage: aborted ? "Plugin inference cancelled or disabled"
+		stopReason: aborted ? "aborted" : "error", errorMessage: aborted ? "插件推理已取消或被禁用"
 			: error instanceof Error && error.message ? error.message
-			: "Plugin inference transport failed or ended without a terminal response" };
+			: "插件推理传输失败或未收到终止响应" };
 }
 
 /** Pull-through native stream: one consumer, no second event queue/history.
@@ -122,7 +122,7 @@ export function createPluginInference(
 		const spec = modelSpec(model), classified = purposeOf(purpose);
 		const deps = await available(spec, signal);
 		const base = await bounded(deps.engineForSpec(spec, classified === "background"), signal);
-		if (base.model.provider !== spec.provider || base.model.id !== spec.id) throw new Error("Inference engine did not honor the explicitly selected model");
+		if (base.model.provider !== spec.provider || base.model.id !== spec.id) throw new Error("推理引擎没有使用显式选择的模型");
 		if (boundOptions.reasoning !== undefined && boundOptions.reasoning !== base.level) throw new Error("Set model.thinkingLevel instead of overriding engine reasoning");
 		return { model: base.model, level: base.level, streamFn: (_model, context, runtime) => {
 			const controller = new AbortController();
@@ -156,7 +156,7 @@ export function createPluginInference(
 					if (safe.reasoning !== undefined && safe.reasoning !== base.level) throw new Error("Set model.thinkingLevel instead of overriding engine reasoning");
 					const current = await available(spec, combined);
 					const engine = await bounded(current.engineForSpec(spec, classified === "background", lifecycle), combined);
-					if (engine.model.provider !== spec.provider || engine.model.id !== spec.id) throw new Error("Inference engine changed the explicitly selected model");
+					if (engine.model.provider !== spec.provider || engine.model.id !== spec.id) throw new Error("推理引擎改变了显式选择的模型");
 					const providerOptions: SimpleStreamOptions = { ...safe, signal: combined, reasoning: engine.level === "off" ? undefined : engine.level, ...(typeof sessionId === "string" && sessionId.length > 0 ? { sessionId } : {}) };
 					source = engine.streamFn(engine.model, context, providerOptions);
 					combined.addEventListener("abort", stopSource, { once: true });

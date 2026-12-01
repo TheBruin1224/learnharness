@@ -144,19 +144,19 @@ function refinement(callback: ((context: never) => unknown) | undefined, context
     if (result === undefined) return [];
     if (result && typeof (result as { then?: unknown }).then === "function") {
       void Promise.resolve(result).catch(() => {});
-      return ["Problem validation must be synchronous."];
+      return ["题目校验必须是同步的。"];
     }
-    return Array.isArray(result) && result.every(item => typeof item === "string" && item.trim()) ? result : ["Problem validation must return readable problems or undefined."];
-  } catch { return ["Problem validation failed."]; }
+    return Array.isArray(result) && result.every(item => typeof item === "string" && item.trim()) ? result : ["题目校验必须返回可读的题目或 undefined。"];
+  } catch { return ["题目校验失败。"]; }
 }
 const failed = <T>(message: string): PluginQuestionValidationResult<T> => ({ ok: false, problems: [message] });
 export function validatePluginProblemInput(definition: PluginProblemTypeDefinition, context: { chatId: string; input: unknown }): PluginQuestionValidationResult<PluginProblemInput> {
   try {
     const input = freezePluginQuestionValue(clonePluginQuestionJson(context.input)) as unknown as PluginProblemInput;
-    if (!checkPluginSchema(createPluginProblemParameters(definition), input)) return failed("Problem does not satisfy its input contract.");
+    if (!checkPluginSchema(createPluginProblemParameters(definition), input)) return failed("题目不满足其输入契约。");
     const errors = refinement(definition.validateProblem as never, { chatId: context.chatId, contractVersion: definition.contractVersion, input });
     return errors.length ? { ok: false, problems: errors } : { ok: true, value: input };
-  } catch { return failed("Problem must be finite JSON satisfying its input contract."); }
+  } catch { return failed("题目必须是满足其输入契约的有限 JSON。"); }
 }
 const snapshots = new ImmutableReadCache<PluginProblemSnapshot | null>();
 export function readPluginProblemSnapshot(value: unknown): PluginProblemSnapshot | null {
@@ -197,14 +197,14 @@ function readProblemSnapshot(value: unknown): PluginProblemSnapshot | null {
 export function validatePluginProblemSubmission(snapshot: PluginProblemSnapshot, context: { chatId: string; submission: unknown }, definition?: PluginProblemTypeDefinition): PluginQuestionValidationResult<JsonValue> {
   try {
     const saved = readPluginProblemSnapshot(snapshot);
-    if (!saved) return failed("Problem contract is unreadable.");
+    if (!saved) return failed("题目契约不可读。");
     const submission = freezePluginQuestionValue(clonePluginQuestionJson(context.submission));
-    if (!checkPluginSchema(saved.submissionSchema, submission)) return failed("Submission does not satisfy the saved problem contract.");
-    if (saved.requiresSubmissionRefinement && (!definition || definition.id !== saved.typeId || definition.contractVersion !== saved.contractVersion || !definition.validateSubmission)) return failed("Required submission validation is unavailable.");
+    if (!checkPluginSchema(saved.submissionSchema, submission)) return failed("提交内容不满足已保存题目的契约。");
+    if (saved.requiresSubmissionRefinement && (!definition || definition.id !== saved.typeId || definition.contractVersion !== saved.contractVersion || !definition.validateSubmission)) return failed("所需的提交校验不可用。");
     const errors = saved.requiresSubmissionRefinement ? refinement(definition!.validateSubmission as never,
       { chatId: context.chatId, problemId: saved.problemId, contractVersion: saved.contractVersion, input: saved.input, submission }) : [];
     return errors.length ? { ok: false, problems: errors } : { ok: true, value: submission };
-  } catch { return failed("Submission must be finite JSON satisfying its saved problem contract."); }
+  } catch { return failed("提交内容必须是满足已保存题目契约的有限 JSON。"); }
 }
 
 const submissions = new ImmutableReadCache<PluginProblemSubmission | null>();

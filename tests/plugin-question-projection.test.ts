@@ -207,8 +207,8 @@ test("session Markdown preserves historical string content alongside plugin ques
 	] as unknown as LhMessage[];
 	const pose = assistant();
 	const markdown = sessionMarkdown([...legacy, pose, answer(pose, "learner answer")], { anchors: false });
-	assert(markdown.includes("### Learner\n\nTeach me joins"));
-	assert(markdown.includes("### Teacher\n\nA join combines rows."));
+	assert(markdown.includes("### 学习者\n\nTeach me joins"));
+	assert(markdown.includes("### 导师\n\nA join combines rows."));
 	assert(markdown.includes("learner answer"), "answer binding skips string-content assistants safely");
 });
 
@@ -232,7 +232,7 @@ test("session Markdown exports only saved public prompt and bound learner answer
 	if (accepted.role === "toolResult") accepted.details = { ...(accepted.details as object), thinking: "  my thinking\n", readingThinking: "  before reveal\n" };
 	const exported = sessionMarkdown([check, accepted], { anchors: false });
 	assert(exported.includes(code), "learner code whitespace is verbatim");
-	assert(exported.includes("**Thinking:**   my thinking\n"));
-	assert(exported.includes("**Reading thinking:**   before reveal\n"));
+	assert(exported.includes("**思路：**   my thinking\n"));
+	assert(exported.includes("**阅读思路：**   before reveal\n"));
 	assert.equal(projectView([check, accepted]).flatMap(m => m.parts).find(p => p.pluginQuestion)?.state, "output-available");
 });

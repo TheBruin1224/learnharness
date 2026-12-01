@@ -46,8 +46,8 @@ describe("the ⌘B chain — keypress → binding → action → event", () => {
 		assert.equal(kbdEventForAction("toggle-agent-thinking"), "lh:kbd-toggle-agent-thinking");
 		assert.equal(actionForBinding(""), undefined, "an empty binding never matches an event");
 		const labels = Object.fromEntries(KEYBOARD_ACTIONS.map((a) => [a.id, [a.label, a.scope]]));
-		assert.deepEqual(labels["toggle-why"], ["Toggle all Why", "chat"]);
-		assert.deepEqual(labels["toggle-agent-thinking"], ["Toggle all agent thinking", "chat"]);
+		assert.deepEqual(labels["toggle-why"], ["开关全部原因", "chat"]);
+		assert.deepEqual(labels["toggle-agent-thinking"], ["开关全部智能体思考", "chat"]);
 	});
 
 	it("mod+b is the toggle-sidebar action", () => {

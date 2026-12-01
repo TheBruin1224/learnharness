@@ -138,7 +138,7 @@ export async function streamSideAnswer(opts: {
 				failure = new Error(event.error.errorMessage ?? event.reason);
 				const partial = textOf(event.error) || text;
 				if (event.reason === "aborted") return { text: partial, usage: event.error.usage, outcome: "aborted" };
-				return { text: partial, usage: event.error.usage, outcome: "error", errorMessage: event.error.errorMessage ?? "The model call failed." };
+				return { text: partial, usage: event.error.usage, outcome: "error", errorMessage: event.error.errorMessage ?? "模型调用失败。" };
 			}
 		}
 		failure = new Error("The model stream ended without a result.");

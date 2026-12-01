@@ -60,6 +60,10 @@ export function ChatSessionComposer({
 	placeholder,
 	nextProblem,
 	onNext,
+	advanceChapter,
+	onAdvanceChapter,
+	quizMe,
+	onQuizMe,
 	pendingInput = false,
 }: {
 	busy: boolean;
@@ -76,6 +80,13 @@ export function ChatSessionComposer({
 	placeholder?: string;
 	nextProblem?: boolean;
 	onNext?: () => void;
+	/** Teaching cadence (owner 2026-11-30): manual advance's release
+	 *  click — Next chapter. A side action, never the submit lane. */
+	advanceChapter?: boolean;
+	onAdvanceChapter?: () => void;
+	/** Teaching cadence: on-demand quizzing's arm click — Quiz me. */
+	quizMe?: boolean;
+	onQuizMe?: () => void;
 	pendingInput?: boolean;
 }) {
 	const [draft, setDraft] = useState(value);
@@ -100,6 +111,10 @@ export function ChatSessionComposer({
 			placeholder={placeholder}
 			nextProblem={nextProblem}
 			onNext={onNext}
+			advanceChapter={advanceChapter}
+			onAdvanceChapter={onAdvanceChapter}
+			quizMe={quizMe}
+			onQuizMe={onQuizMe}
 		/>
 	);
 }
@@ -114,9 +129,13 @@ export function Composer({
 	autoFocus,
 	inputRef,
 	onEscape,
-	placeholder = "Ask, answer, or steer the lesson…",
+	placeholder = "提问、回答或引导课程…",
 	nextProblem = false,
 	onNext,
+	advanceChapter = false,
+	onAdvanceChapter,
+	quizMe = false,
+	onQuizMe,
 	defaultDropTarget = true,
 	fileInsertion = true,
 }: {
@@ -144,6 +163,15 @@ export function Composer({
 	/** The signal's dispatcher (send({type:"next"})) — the chip and the
 	 *  empty-Enter share it. */
 	onNext?: () => void;
+	/** Teaching cadence (owner 2026-11-30): the manual-advance release —
+	 *  a side button (type="button"), never the submit lane, so the two
+	 *  clicks can coexist with ordinary sending (in-chapter follow-ups). */
+	advanceChapter?: boolean;
+	onAdvanceChapter?: () => void;
+	/** Teaching cadence: the on-demand quizzing arm — same side-button
+	 *  discipline. */
+	quizMe?: boolean;
+	onQuizMe?: () => void;
 	/** Neutral plugin composers opt out without changing core defaults. */
 	defaultDropTarget?: boolean;
 	fileInsertion?: boolean;
@@ -198,6 +226,32 @@ export function Composer({
 				className="field-sizing-content lh-input max-h-48 min-h-10 flex-1 resize-none bg-transparent px-2.5 py-2 outline-none placeholder:text-muted-foreground"
 			/>
 			<AttachFilesButton editorRef={editorRef} />
+			{/* Teaching cadence (owner 2026-11-30): the two clicks as quiet
+				 chips left of the send button — visible only when the owning
+				 Chat's readiness gates opened (manual advance / on-demand
+				 quizzing). Side buttons, not the submit lane. */}
+			{quizMe && onQuizMe ? (
+				<button
+					type="button"
+					data-testid="quiz-me-button"
+					aria-label="考考我"
+					onClick={onQuizMe}
+					className="h-10 shrink-0 rounded-[10px] bg-secondary px-3 font-ui text-xs font-medium text-foreground transition-colors hover:bg-accent"
+				>
+					考考我
+				</button>
+			) : null}
+			{advanceChapter && onAdvanceChapter ? (
+				<button
+					type="button"
+					data-testid="advance-chapter-button"
+					aria-label="下一章"
+					onClick={onAdvanceChapter}
+					className="h-10 shrink-0 rounded-[10px] bg-secondary px-3 font-ui text-xs font-medium text-foreground transition-colors hover:bg-accent"
+				>
+					下一章
+				</button>
+			) : null}
 			{/* The button follows the text (owner report 2026-10-03): while
 				 a turn runs WITH text typed it stays the SEND affordance
 				 (click = steer — steering must be clickable, not Enter-only);
@@ -216,16 +270,16 @@ export function Composer({
 					<button
 						type="submit"
 						data-testid="next-problem-button"
-						aria-label="Next problem"
+						aria-label="下一题"
 						className="flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-[10px] bg-success px-4 font-ui text-xs font-medium uppercase tracking-wide text-background transition-colors hover:bg-success/85"
 					>
-						Next problem
+						下一题
 						<ArrowRightIcon className="size-4" />
 					</button>
 				) : (
 					<button
 						type="submit"
-						aria-label={busy && !canSend ? "Stop" : "Send"}
+						aria-label={busy && !canSend ? "停止" : "发送"}
 						disabled={!busy && !canSend}
 						className={cn(
 							"flex size-10 shrink-0 items-center justify-center rounded-[10px] transition-colors",

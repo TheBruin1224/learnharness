@@ -49,7 +49,7 @@ await runPackagedProof(async ({ page, api, base, fixture, evidence, screenshot }
   });
   const overlayChrome = (selector, title, surface = false) => page.$eval(selector, (content, { title, surface }) => {
     const frame = content.closest(surface ? '[data-plugin-session-surface-frame]' : '[data-plugin-ui-dialog]');
-    const close = frame.querySelector(surface ? 'button[aria-label="Close"]' : 'button[aria-label="Close dialog"]');
+    const close = frame.querySelector(surface ? 'button[aria-label="关闭"]' : 'button[aria-label="关闭对话框"]');
     let scroll = frame.querySelector('[data-plugin-ui-dialog-scroll]');
     if (surface) {
       scroll = content;
@@ -140,10 +140,11 @@ await runPackagedProof(async ({ page, api, base, fixture, evidence, screenshot }
   const initialOuterScroll = await outerScrollSnapshot();
   evidence.outerScrollRegression = { initial: initialOuterScroll, statusContainingBlocks };
   assert.equal(statusContainingBlocks.length, 12);
+  const statusLabels = { succeeded: "已完成", failed: "失败", cancelled: "已取消", interrupted: "已中断" };
   for (const status of ['succeeded', 'failed', 'cancelled', 'interrupted']) for (const presentation of ['collapsed', 'card', 'plain']) {
     const header = statusContainingBlocks.find(header => header.example === `worker-${status}-${presentation}`);
     assert.ok(header); assert.equal(header.position, 'relative'); assert.equal(header.statuses.length, 1);
-    assert.match(header.statuses[0].text, new RegExp(status, 'i'));
+    assert.match(header.statuses[0].text, new RegExp(statusLabels[status], 'i'));
     assert.equal(header.statuses[0].offsetParentIsOwnHeader, true, `${status}/${presentation} status must be contained by its own worker header`);
   }
   const assertBoundedOuterScroll = snapshot => {
@@ -183,8 +184,8 @@ await runPackagedProof(async ({ page, api, base, fixture, evidence, screenshot }
   const treeRow = key => `${treeRoot} [data-plugin-tree-row="${key}"]`;
   const treeCheckbox = key => `${treeRow(key)} input[data-plugin-tree-control="selection"]`;
   const treeDisclosure = key => `${treeRow(key)} button[data-plugin-tree-control="disclosure"]`;
-  const directoryDraft = `${example('tree')} input[aria-label="Directory draft"]`;
-  const treeDefaults = { selectionEnabled: false, selectedOccurrenceKeys: [], expanded: { 'example-folder': true, 'another-folder': true }, draft: 'Local draft', lastCallback: 'none' };
+  const directoryDraft = `${example('tree')} input[aria-label="目录草稿"]`;
+  const treeDefaults = { selectionEnabled: false, selectedOccurrenceKeys: [], expanded: { 'example-folder': true, 'another-folder': true }, draft: '本地草稿', lastCallback: 'none' };
   const selectedOccurrences = () => state('tree').then(value => [...value.selectedOccurrenceKeys].sort());
   const treeActive = () => page.$eval(treeRoot, root => root.querySelector('[data-plugin-tree-active="true"]')?.getAttribute('data-plugin-tree-row') ?? null);
   const settleTree = async () => {
@@ -205,7 +206,7 @@ await runPackagedProof(async ({ page, api, base, fixture, evidence, screenshot }
     return { width: root.getBoundingClientRect().width, columns: [...root.querySelectorAll('[data-plugin-tree-column]')].map(header => ({ key: header.getAttribute('data-plugin-tree-column'), label: header.textContent.trim(), ...box(header) })), rows: [...root.querySelectorAll('[data-plugin-tree-row]')].map(row => ({ key: row.getAttribute('data-plugin-tree-row'), cells: Object.fromEntries([...row.querySelectorAll('[data-plugin-tree-cell]')].map(cell => [cell.getAttribute('data-plugin-tree-cell'), box(cell)])) })) };
   });
   const assertTreeColumns = geometry => {
-    assert.deepEqual(geometry.columns.map(column => [column.label, column.width]), [['Kind', 56], ['State', 80]]);
+    assert.deepEqual(geometry.columns.map(column => [column.label, column.width]), [['类型', 56], ['状态', 80]]);
     for (const row of geometry.rows) for (const header of geometry.columns) {
       const cell = row.cells[header.key]; assert.ok(cell);
       for (const edge of ['x', 'left', 'right', 'width']) assert.equal(cell[edge], header[edge], `Directory ${row.key}/${header.key} aligns ${edge}`);
@@ -220,10 +221,10 @@ await runPackagedProof(async ({ page, api, base, fixture, evidence, screenshot }
     node.dispatchEvent(new Event('change', { bubbles: true }));
   });
   await waitState('tree', treeDefaults); await settleTree();
-  assert.equal(await page.$eval('[data-family="tree"] h2', node => node.textContent), 'Directory / tree');
+  assert.equal(await page.$eval('[data-family="tree"] h2', node => node.textContent), '目录 / 树');
   assert.equal(await treeActive(), null, 'Directory does not autofocus on mount');
   assert.equal(await page.$$eval(`${treeRoot} input[type="checkbox"]`, nodes => nodes.length), 0);
-  assert.equal(await page.$eval(button('toggle-tree-selection'), node => node.textContent), 'Enable selection');
+  assert.equal(await page.$eval(button('toggle-tree-selection'), node => node.textContent), '启用选择');
   const guides = () => page.$$eval(`${treeRoot} [aria-hidden="true"]`, nodes => nodes.filter(node => getComputedStyle(node).position === 'absolute' && getComputedStyle(node).width === '1px').map(node => getComputedStyle(node).left));
   assert.ok((await guides()).includes('19px'));
   const primaryLeft = await page.$eval(`${treeRow('example-folder')} > div`, node => node.getBoundingClientRect().left);
@@ -233,7 +234,7 @@ await runPackagedProof(async ({ page, api, base, fixture, evidence, screenshot }
   await fill(directoryDraft, 'Retained Directory learner draft'); await waitState('tree', { draft: 'Retained Directory learner draft' });
   const retainedTreeDraft = await page.$(directoryDraft); assert.ok(retainedTreeDraft);
   await click('toggle-tree-selection'); await waitState('tree', { selectionEnabled: true }); await settleTree();
-  assert.equal(await page.$eval(button('toggle-tree-selection'), node => node.textContent), 'Disable selection');
+  assert.equal(await page.$eval(button('toggle-tree-selection'), node => node.textContent), '停用选择');
   assert.equal(await page.$eval(`${treeRow('example-folder')} > div`, node => node.getBoundingClientRect().left), primaryLeft + 18);
   assert.ok((await guides()).includes('37px'));
   await page.locator(treeCheckbox('example-folder/shared-item')).click(); await settleTree();
@@ -334,7 +335,7 @@ await runPackagedProof(async ({ page, api, base, fixture, evidence, screenshot }
   const textField = `${setting("text")} input`;
   await fill(textField, "ab"); await page.keyboard.press("Enter");
   await page.waitForSelector(`${setting("text")} [role="alert"]`, { visible: true });
-  assert.equal((await state("settings")).text, "Example");
+  assert.equal((await state("settings")).text, "示例");
   await fill(textField, "Local accepted text"); await page.keyboard.press("Enter");
   await waitState("settings", { text: "Local accepted text" });
   await page.locator(`${setting("toggle")} [role="switch"]`).click(); await waitState("settings", { enabled: false });
@@ -371,15 +372,15 @@ await runPackagedProof(async ({ page, api, base, fixture, evidence, screenshot }
   await page.focus(slider); await page.keyboard.press('ArrowRight');
   assert.ok((await state('settings')).amount > dragSamples.at(-1).value);
   assert.equal(await page.$eval(`${setting("disabled")} input`, node => node.disabled), true);
-  await reset("settings"); await waitState("settings", { enabled: true, text: "Example", choice: "first", count: 3, amount: 50 });
+  await reset("settings"); await waitState("settings", { enabled: true, text: "示例", choice: "first", count: 3, amount: 50 });
   evidence.assertions.push("Real host settings rows exercise five types, validation rejection, controlled acknowledgment, disabled row/local reset, and trusted continuous native slider drag with repeated progress, stable node identity and zero transient disabled mutations.");
 
   evidence.stage = "real pickers";
-  await page.locator(`${example("model-picker")} button[aria-label="Model selector"]`).click();
+  await page.locator(`${example("model-picker")} button[aria-label="模型选择器"]`).click();
   await page.waitForSelector('[data-testid="plugin-model-menu"]', { visible: true });
   await page.$$eval('[data-testid="plugin-model-menu"] button', (nodes, model) => { const chosen = nodes.find(node => node.textContent.includes(model)); if (!chosen) throw Error("Offline model missing"); chosen.click(); }, fixture.model);
   await waitState("pickers", { model: { provider: "custom", id: fixture.model } });
-  await page.locator(`${example("thinking-picker")} button[aria-label="Thinking"]`).click();
+  await page.locator(`${example("thinking-picker")} button[aria-label="思考"]`).click();
   await page.waitForSelector('[data-testid="thinking-option-high"]', { visible: true });
   await page.locator('[data-testid="thinking-option-high"]').click(); await waitState("pickers", { thinking: "high" });
   const knowledge = '[data-testid="chain-table-overlay"]';
@@ -395,7 +396,7 @@ await runPackagedProof(async ({ page, api, base, fixture, evidence, screenshot }
         close: box(overlay.querySelector('[data-testid="chain-table-close"]')), viewport: { x: 0, y: 0, width: innerWidth, height: innerHeight },
         modal: semantic?.getAttribute('aria-modal') === 'true', role: semantic?.getAttribute('role'), layer: semantic?.getAttribute('data-interaction-layer'),
         sidebarInert: !!sidebar.closest('[inert],[aria-hidden="true"]'), sidebarHit: !!hit && sidebar.contains(hit),
-        sidebarToggles: overlay.querySelectorAll('[aria-label="Open sidebar"],[aria-label="Close sidebar"]').length,
+        sidebarToggles: overlay.querySelectorAll('[aria-label="展开侧栏"],[aria-label="收起侧栏"]').length,
         doneText: overlay.querySelector('[data-testid="chain-practice-done"]')?.textContent.trim(), doneIcons: overlay.querySelectorAll('[data-testid="chain-practice-done"] svg').length };
     });
     const expected = mode === 'main' ? geometry.main : geometry.viewport;
@@ -464,7 +465,7 @@ await runPackagedProof(async ({ page, api, base, fixture, evidence, screenshot }
       assert.equal(await overlay.evaluate((node, selector) => node !== document.querySelector(selector), knowledge), true, 'Reopening creates a fresh, usable presentation');
       await page.focus(searchSelector); await page.keyboard.press('Escape'); await page.waitForSelector(knowledge, { hidden: true }); await expectValue(chosen);
       await page.locator(triggerClear).click(); await expectValue([]); await page.waitForSelector(triggerClear, { hidden: true });
-      assert.equal((await page.$eval(trigger, node => node.textContent)).trim(), 'Pick nodes');
+      assert.equal((await page.$eval(trigger, node => node.textContent)).trim(), '选择节点');
       cycles.push({ cycle: cycle + 1, sameDomAcrossControlledSelectDeselectAndClear: true, selectedPill: '2 nodes → 1 chain', doneRetainsSelection: true, reopenRetainsSelection: true, triggerClear: true });
       for (const handle of [overlay, search, checkbox]) await handle.dispose();
     }
@@ -476,7 +477,7 @@ await runPackagedProof(async ({ page, api, base, fixture, evidence, screenshot }
   await screenshot('knowledge-page-sidebar-open', { fullPage: false });
   await exerciseKnowledgeLifetime({ label: 'gallery', alreadyOpen: true });
   assert.deepEqual((await state('pickers')).knowledge, [], 'Trigger Clear clears only local controlled selection');
-  assert.match(await page.$eval('[data-family="pickers"]', node => node.textContent), /source.*(management|organiz|edit)|renam|real.*sources/i);
+  assert.match(await page.$eval('[data-family="pickers"]', node => node.textContent), /来源管理|真实来源/);
   await reset("pickers"); await waitState("pickers", { model: null, thinking: null, knowledge: [] });
   evidence.assertions.push("Actual model/thinking and contextual knowledge picker update plugin-local values; gallery-origin picker fills only main-pane view and leaves sidebar interactive. Two controlled select/deselect/Clear/reselect cycles retain overlay/search/checkbox DOM and the native 2-nodes/1-chain pill; Done/reopen/Escape retain selection, trigger Clear empties it. No automated source editing.");
 
@@ -537,19 +538,19 @@ await runPackagedProof(async ({ page, api, base, fixture, evidence, screenshot }
   for (const id of ["composer", "standard-composer"]) {
     const field = `${example(id)} [contenteditable="true"]`;
     await fill(field, `Local ${id} draft`); await waitState(id, { draft: `Local ${id} draft` });
-    await page.locator(`${example(id)} button[aria-label="Send"]`).click(); await waitState(id, { busy: true, sends: 1 });
+    await page.locator(`${example(id)} button[aria-label="发送"]`).click(); await waitState(id, { busy: true, sends: 1 });
     // Native Composer intentionally retains Send while a busy draft is nonempty
     // (steering semantics). Clear via trusted input to expose its actual Stop.
     await fill(field, ""); await waitState(id, { draft: "" });
-    await page.locator(`${example(id)} button[aria-label="Stop"]`).click(); await waitState(id, { busy: false });
+    await page.locator(`${example(id)} button[aria-label="停止"]`).click(); await waitState(id, { busy: false });
     await fill(field, `Second local ${id} draft`);
-    await page.locator(`${example(id)} button[aria-label="Send"]`).click(); await waitState(id, { busy: true, sends: 2 });
+    await page.locator(`${example(id)} button[aria-label="发送"]`).click(); await waitState(id, { busy: true, sends: 2 });
     await click(`complete-${id}`); await waitState(id, { busy: false });
     await reset(id); await waitState(id, { draft: "", sends: 0 });
   }
   for (const id of ["dictation", "standard-composer"]) {
     assert.equal(await page.$$eval(`${example(id)} [data-testid="dictation-meter"]`, nodes => nodes.length), 0);
-    assert.equal(await page.$eval(`${example(id)} [data-testid="dictation-toggle"]`, node => node.getAttribute("aria-label")), "Start dictation");
+    assert.equal(await page.$eval(`${example(id)} [data-testid="dictation-toggle"]`, node => node.getAttribute("aria-label")), "开始听写");
   }
   await waitState("dictation", { deliveries: 0, transcript: "" });
   await page.$eval('[data-family="composer"]', node => node.scrollIntoView({ block: 'start' }));
@@ -572,16 +573,16 @@ await runPackagedProof(async ({ page, api, base, fixture, evidence, screenshot }
         for (let text; (text = walker.nextNode());) if (!text.parentElement.closest('.sr-only,[aria-hidden="true"]')) visible.push(text.textContent);
         return { text: node.textContent, visible: visible.join('').trim(), title: node.getAttribute('title'), tooltipTrigger: node.getAttribute('data-slot'), icons: [...node.querySelectorAll('svg')].map(icon => ({ class: icon.getAttribute('class'), hidden: icon.getAttribute('aria-hidden') })), srText: [...node.querySelectorAll('.sr-only')].map(text => text.textContent).join(' ') };
       });
-      assert.equal(worker.visible, 'Example worker', 'Only worker label is visibly written in the outcome header');
-      assert.doesNotMatch(worker.visible, /Background result|succeeded|failed|cancelled|interrupted|view result|hide result/i);
-      assert.match(worker.srText, new RegExp(status, 'i')); assert.equal(worker.icons[0].hidden, 'true');
+      assert.equal(worker.visible, '示例 worker', 'Only worker label is visibly written in the outcome header');
+      assert.doesNotMatch(worker.visible, /Background result|已完成|失败|已取消|已中断|view result|hide result/i);
+      assert.match(worker.srText, new RegExp(statusLabels[status], 'i')); assert.equal(worker.icons[0].hidden, 'true');
       assert.equal(worker.title, null, 'Use the app Hint rather than a second browser title tooltip');
       assert.equal(worker.tooltipTrigger, 'tooltip-trigger');
       await page.locator(header).hover();
-      await page.waitForFunction(({ header, status }) => {
+      await page.waitForFunction(({ header, expected }) => {
         const ids = document.querySelector(header).getAttribute('aria-describedby')?.split(/\s+/) ?? [];
-        return ids.some(id => { const tip = document.getElementById(id); return tip?.matches('[role="tooltip"][data-slot="tooltip-content"]') && tip.textContent === `Example worker: ${status}`; });
-      }, {}, { header, status });
+        return ids.some(id => { const tip = document.getElementById(id); return tip?.matches('[role="tooltip"][data-slot="tooltip-content"]') && tip.textContent === expected; });
+      }, {}, { header, expected: `示例 worker: ${statusLabels[status]}` });
       const tooltip = await page.$eval(header, trigger => { const id = trigger.getAttribute('aria-describedby'); const tip = document.getElementById(id); return { id, text: tip.textContent, role: tip.getAttribute('role'), slot: tip.getAttribute('data-slot') }; });
       assert.equal(await paintedTop('[role="tooltip"][data-slot="tooltip-content"]'), true, 'Actual app tooltip is painted and described by its outcome header');
       await page.mouse.move(1, 1);
@@ -589,7 +590,7 @@ await runPackagedProof(async ({ page, api, base, fixture, evidence, screenshot }
       if (presentation === "collapsed") {
         assert.ok(worker.icons.some(icon => /chevron/i.test(icon.class)), 'Collapsed outcome uses a disclosure chevron without view/hide words');
         await page.locator(`${slot} summary`).click(); assert.equal(await page.$eval(`${slot} details`, node => node.open), true);
-        await page.waitForFunction(selector => document.querySelector(selector).textContent.includes("No worker was run."), {}, slot);
+        await page.waitForFunction(selector => document.querySelector(selector).textContent.includes("未运行任何 worker。"), {}, slot);
       }
     }
   }
@@ -599,21 +600,21 @@ await runPackagedProof(async ({ page, api, base, fixture, evidence, screenshot }
 
   evidence.stage = "menus and dialogs";
   await click("menu-down"); await page.waitForSelector('[data-testid="plugin-menu"]', { visible: true });
-  assert.equal(await page.$eval('[data-testid="plugin-menu"] [role="menuitem"]:disabled', node => node.textContent), "Disabled example");
-  await page.$$eval('[data-testid="plugin-menu"] [role="menuitem"]', nodes => nodes.find(node => node.textContent === "Select second example").click());
+  assert.equal(await page.$eval('[data-testid="plugin-menu"] [role="menuitem"]:disabled', node => node.textContent), "已禁用示例");
+  await page.$$eval('[data-testid="plugin-menu"] [role="menuitem"]', nodes => nodes.find(node => node.textContent === "选择第二个示例").click());
   await waitState("menus", { selection: "second" });
   await click("menu-up"); await page.waitForSelector('[data-testid="plugin-menu"]', { visible: true }); await page.keyboard.press("Escape");
   await page.waitForSelector('[data-testid="plugin-menu"]', { hidden: true });
   await page.waitForFunction(selector => document.activeElement === document.querySelector(selector), {}, button("menu-up"));
   await click("dialog-nested");
   const parentDialog = '[data-showcase="dialog-nested"]';
-  const dialogField = `${parentDialog} input[aria-label="Retained text"]`;
+  const dialogField = `${parentDialog} input[aria-label="保留文本"]`;
   await page.waitForSelector(dialogField, { visible: true });
-  assertOverlayChrome(await overlayChrome(parentDialog, 'Parent dialog example'));
+  assertOverlayChrome(await overlayChrome(parentDialog, '父对话框示例'));
   await fill(dialogField, "Retained dialog draft"); await page.keyboard.press("Enter");
   const parentInput = await page.$(dialogField);
   await page.locator(button("dialog-nested-child", parentDialog)).click(); await page.waitForSelector('[data-showcase="dialog-ordinary"]', { visible: true });
-  assertOverlayChrome(await overlayChrome('[data-showcase="dialog-ordinary"]', 'Ordinary dialog example'));
+  assertOverlayChrome(await overlayChrome('[data-showcase="dialog-ordinary"]', '普通对话框示例'));
   await exerciseKnowledgeLifetime({ label: 'ordinary-dialog', root: '[data-showcase="dialog-ordinary"]', exampleId: 'dialog-ordinary-knowledge-picker', stateId: 'dialog-ordinary-knowledge', stateKey: 'value' });
   await page.locator(`${example('dialog-ordinary-knowledge-picker', '[data-showcase="dialog-ordinary"]')} [data-testid="practice-props-chip"]`).click();
   await page.waitForSelector(knowledge, { visible: true }); await knowledgeGeometry('modal', 'knowledge from nested ordinary dialog');
@@ -623,15 +624,15 @@ await runPackagedProof(async ({ page, api, base, fixture, evidence, screenshot }
   assert.equal(await parentInput.evaluate(node => node.isConnected && node.value === "Retained dialog draft" && !!node.closest("[inert]")), true);
   // CommitInput deliberately claims Escape to blur/commit. Focus a native
   // non-editor control when testing the layer's top-only Escape contract.
-  await page.focus('[role="dialog"][aria-label="Ordinary dialog example"] button[aria-label="Close dialog"]');
+  await page.focus('[role="dialog"][aria-label="普通对话框示例"] button[aria-label="关闭对话框"]');
   await page.keyboard.press("Escape"); await page.waitForSelector('[data-showcase="dialog-ordinary"]', { hidden: true });
   assert.equal(await parentInput.evaluate(node => node.isConnected && node.value === "Retained dialog draft" && !node.closest("[inert]")), true);
   await page.keyboard.press("Escape"); await page.waitForSelector(parentDialog, { hidden: true }); await parentInput.dispose();
   await click("dialog-long"); await page.waitForSelector('[data-showcase="dialog-long"]', { visible: true });
-  assert.ok(await page.$eval('[data-showcase="dialog-long"]', node => node.textContent.includes("Paragraph 32")));
-  evidence.dialogScrolling = await assertPinnedWhileScrolling('[data-showcase="dialog-long"]', 'Long-scroll example');
+  assert.ok(await page.$eval('[data-showcase="dialog-long"]', node => node.textContent.includes("第 32 段")));
+  evidence.dialogScrolling = await assertPinnedWhileScrolling('[data-showcase="dialog-long"]', '长滚动示例');
   await screenshot('dialog-long-pinned-close', { fullPage: false });
-  await page.focus('[role="dialog"][aria-label="Long-scroll example"] button[aria-label="Close dialog"]');
+  await page.focus('[role="dialog"][aria-label="长滚动示例"] button[aria-label="关闭对话框"]');
   await page.keyboard.press("Escape"); await page.waitForSelector('[data-showcase="dialog-long"]', { hidden: true });
   evidence.assertions.push("Native menus honor disabled items, selection, preferred-side examples and Escape focus return; nested dialogs retain the identical parent input while only top Escape closes; long-scroll content mounts.");
 
@@ -641,9 +642,9 @@ await runPackagedProof(async ({ page, api, base, fixture, evidence, screenshot }
   const surface = '[data-showcase="surface"]', nested = '[data-showcase="surface-nested"]';
   const openSurface = async () => {
     const direct = '[data-testid="plugin-top-bar-actions"] [data-plugin-action="ui-showcase/surface-topbar"]';
-    await page.waitForFunction(selector => !!document.querySelector(selector) || !!document.querySelector('[aria-label="More plugin actions"]'), {}, direct);
+    await page.waitForFunction(selector => !!document.querySelector(selector) || !!document.querySelector('[aria-label="更多插件操作"]'), {}, direct);
     if (await page.$(direct)) await page.locator(direct).click();
-    else { await page.locator('[aria-label="More plugin actions"]').click(); await page.locator('[data-plugin-action="ui-showcase/surface-topbar"]').click(); }
+    else { await page.locator('[aria-label="更多插件操作"]').click(); await page.locator('[data-plugin-action="ui-showcase/surface-topbar"]').click(); }
     await page.waitForSelector(surface, { visible: true });
   };
   await openSurface();
@@ -655,7 +656,7 @@ await runPackagedProof(async ({ page, api, base, fixture, evidence, screenshot }
   for (const dimension of ["x", "y", "width", "height", "right", "bottom"]) assert.ok(Math.abs(bounds.frame[dimension] - bounds.region[dimension]) <= 1, `Actual surface frame must fill body region: ${dimension}`);
   assert.ok(bounds.frame.y >= bounds.header.bottom - 1); assert.ok(bounds.frame.x >= bounds.sidebar.right - 1); assert.equal(bounds.nativeInputInert, true);
   evidence.surfaceBounds = bounds;
-  assertOverlayChrome(await overlayChrome(surface, 'UI Showcase surface', true));
+  assertOverlayChrome(await overlayChrome(surface, 'UI Showcase 浮层', true));
   const surfaceRoot = await page.$(surface);
   const surfaceAppearance = () => page.$eval(surface, root => {
     const frame = root.closest('[data-plugin-session-surface-frame]');
@@ -674,7 +675,7 @@ await runPackagedProof(async ({ page, api, base, fixture, evidence, screenshot }
   await page.locator(button('surface-background-dimmed', surface)).click(); await waitState('surfaces', { background: 'dimmed' }, surface);
   assert.ok(Math.abs((await surfaceAppearance()).frameAlpha - .8) <= .01);
   evidence.surfaceBackgrounds = { dimmed, opaque }; await surfaceRoot.dispose();
-  evidence.surfaceScrolling = await assertPinnedWhileScrolling(surface, 'UI Showcase surface', true);
+  evidence.surfaceScrolling = await assertPinnedWhileScrolling(surface, 'UI Showcase 浮层', true);
   const surfaceField = `${surface} [data-example="surface-parent-retained-field"] input`;
   await fill(surfaceField, "Retained native surface draft"); await page.keyboard.press("Enter");
   const retained = await page.$(surfaceField);
@@ -695,7 +696,7 @@ await runPackagedProof(async ({ page, api, base, fixture, evidence, screenshot }
   assert.equal(coveredSource.pickerOwnsSourcePoint, true, 'Newer picker actually covers the older source field');
   assert.equal(coveredSource.sameNode && coveredSource.connected, true); assert.equal(coveredSource.draft, 'Retained native surface draft'); assert.equal(coveredSource.owner, retainedOwner);
   const coveredKeys = [];
-  await page.focus(`${knowledge} input[aria-label="Search nodes"]`);
+  await page.focus(`${knowledge} input[aria-label="搜索节点"]`);
   for (const command of ['Tab', 'Shift+Tab', 'Find']) {
     if (command === 'Tab') await page.keyboard.press('Tab');
     else if (command === 'Shift+Tab') { await page.keyboard.down('Shift'); await page.keyboard.press('Tab'); await page.keyboard.up('Shift'); }
@@ -722,7 +723,7 @@ await runPackagedProof(async ({ page, api, base, fixture, evidence, screenshot }
   evidence.surfaceMenuOwner = menuOwner;
   await page.keyboard.press("Escape"); await page.waitForSelector('[data-testid="plugin-menu"]', { hidden: true }); assert.equal(await page.$$eval('[data-plugin-session-surface]', nodes => nodes.length), 2);
   await page.locator(button("dialog-ordinary", nested)).click(); await page.waitForSelector('[data-showcase="dialog-ordinary"]', { visible: true });
-  await page.focus('[role="dialog"][aria-label="Ordinary dialog example"] button[aria-label="Close dialog"]');
+  await page.focus('[role="dialog"][aria-label="普通对话框示例"] button[aria-label="关闭对话框"]');
   await page.keyboard.press("Escape"); await page.waitForSelector('[data-showcase="dialog-ordinary"]', { hidden: true });
   await chord(","); await page.waitForSelector('[data-testid="settings-dialog"]', { visible: true });
   assert.equal(await page.$eval('[data-testid="settings-dialog"]', node => { const box = node.getBoundingClientRect(); return node.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)); }), true);
@@ -731,7 +732,7 @@ await runPackagedProof(async ({ page, api, base, fixture, evidence, screenshot }
   await page.keyboard.press("Escape"); await page.waitForSelector(nested, { hidden: true });
   assert.equal(await retained.evaluate(node => node.isConnected && node.value === "Retained native surface draft" && !node.closest("[inert]")), true);
   await page.waitForFunction(selector => document.activeElement === document.querySelector(selector), {}, button("surface-nested", surface));
-  await page.locator('[data-plugin-session-surface] button[aria-label="Close"]').click(); await page.waitForSelector(surface, { hidden: true }); await retained.dispose();
+  await page.locator('[data-plugin-session-surface] button[aria-label="关闭"]').click(); await page.waitForSelector(surface, { hidden: true }); await retained.dispose();
   await openGallery(); await waitState("composer", { draft: "", sends: 0 });
   evidence.assertions.push("Real native session toolbar supplies opaque target. Painted surface frame exactly fills body, excludes header/sidebar and inerts native composer. Nested surface/menu/dialog/Settings stack retains parent DOM/value, closes only top Escape and restores trigger focus; host X closes parent; navigation remounts clean gallery.");
 
@@ -743,7 +744,7 @@ await runPackagedProof(async ({ page, api, base, fixture, evidence, screenshot }
   await click('open-surface'); await page.waitForSelector(surface, { visible: true });
   await waitState('surfaces', { opens: gallerySurfaceBefore.opens + 1 }, gallery);
   assert.equal(await coveredGalleryDraft.evaluate(node => node.isConnected && node.textContent === 'Retained gallery under direct Surface' && !!node.closest('[inert]')), true);
-  assertOverlayChrome(await overlayChrome(surface, 'UI Showcase surface', true));
+  assertOverlayChrome(await overlayChrome(surface, 'UI Showcase 浮层', true));
   const directRoot = await page.$(surface);
   await fill(surfaceField, 'Retained direct gallery Surface draft'); await page.keyboard.press('Enter');
   const directDraft = await page.$(surfaceField);
@@ -762,8 +763,8 @@ await runPackagedProof(async ({ page, api, base, fixture, evidence, screenshot }
   assert.equal(await paintedTop('[data-testid="plugin-menu"]'), true);
   await page.keyboard.press('Escape'); await page.waitForSelector('[data-testid="plugin-menu"]', { hidden: true });
   await page.locator(button('dialog-ordinary', nested)).click(); await page.waitForSelector('[data-showcase="dialog-ordinary"]', { visible: true });
-  assert.equal(await paintedTop('[role="dialog"][aria-label="Ordinary dialog example"]'), true);
-  await page.focus('[role="dialog"][aria-label="Ordinary dialog example"] button[aria-label="Close dialog"]');
+  assert.equal(await paintedTop('[role="dialog"][aria-label="普通对话框示例"]'), true);
+  await page.focus('[role="dialog"][aria-label="普通对话框示例"] button[aria-label="关闭对话框"]');
   await page.keyboard.press('Escape'); await page.waitForSelector('[data-showcase="dialog-ordinary"]', { hidden: true });
   await chord(','); await page.waitForSelector('[data-testid="settings-dialog"]', { visible: true });
   assert.equal(await paintedTop('[data-testid="settings-dialog"]'), true);
@@ -772,7 +773,7 @@ await runPackagedProof(async ({ page, api, base, fixture, evidence, screenshot }
   assert.equal(await page.$$eval('[data-plugin-session-surface]', nodes => nodes.length), 2);
   // The parent is inert under the nested Surface; close the active frame's X
   // rather than attempting to focus a covered control.
-  await page.locator(`[data-plugin-session-surface-frame]:has(${nested}) button[aria-label="Close"]`).click();
+  await page.locator(`[data-plugin-session-surface-frame]:has(${nested}) button[aria-label="关闭"]`).click();
   await page.waitForSelector(nested, { hidden: true });
   assert.equal(await directDraft.evaluate(node => node.isConnected && node.value === 'Retained direct gallery Surface draft' && !node.closest('[inert]')), true);
   await page.waitForFunction(selector => document.activeElement === document.querySelector(selector), {}, button('surface-nested', surface));
@@ -796,7 +797,7 @@ await runPackagedProof(async ({ page, api, base, fixture, evidence, screenshot }
   const proofAction = id => `[data-plugin-action="surface-proof/${id}"]`;
   const openProof = async id => { await page.waitForSelector(proofAction(id), { visible: true }); await page.locator(proofAction(id)).click(); };
   const closeProof = async () => {
-    await page.locator(`[data-plugin-session-surface-frame]:has(${proofSurface}) button[aria-label="Close"]`).click();
+    await page.locator(`[data-plugin-session-surface-frame]:has(${proofSurface}) button[aria-label="关闭"]`).click();
     await page.waitForSelector(proofSurface, { hidden: true });
   };
   const readProof = () => page.$eval(proofState, node => JSON.parse(node.textContent));
@@ -856,18 +857,18 @@ await runPackagedProof(async ({ page, api, base, fixture, evidence, screenshot }
       assert.equal((await page.goto(base + entry.route, { waitUntil: 'domcontentloaded' })).status(), 200);
       await page.waitForSelector(entry.ready, { visible: true }); await page.waitForSelector('[data-session-surface-region]'); await settleSurface();
       if (await page.$eval('aside', node => node.getAttribute('aria-hidden') === 'true')) {
-        await page.waitForSelector('header [aria-label="Open sidebar"]', { visible: true });
-        await page.locator('header [aria-label="Open sidebar"]').click();
+        await page.waitForSelector('header [aria-label="展开侧栏"]', { visible: true });
+        await page.locator('header [aria-label="展开侧栏"]').click();
       }
       await page.waitForFunction(() => document.querySelector('aside').getBoundingClientRect().width > 250);
       await settleSurface();
-      const composer = entry.route === '/' ? '[role="textbox"][contenteditable="true"][aria-label="What do you want to learn?"]'
+      const composer = entry.route === '/' ? '[role="textbox"][contenteditable="true"][aria-label="你想学什么？"]'
         : entry.id === 'plugin-route' ? `${example('composer')} [contenteditable="true"]` : 'main [data-testid="composer"] [contenteditable="true"]';
       const priorDraft = await page.$eval(composer, node => node.textContent);
       await fill(composer, `Retained ${entry.id} body draft`);
       const underlyingDraft = await page.$(composer);
       if (entry.id === 'plugin-route') await page.$eval('[data-family="surfaces"]', node => node.scrollIntoView({ block: 'center' }));
-      const controls = entry.route === '/' ? ['[data-testid="open-chain-table"]', composer, ...(entry.rendering ? ['[aria-label="Search nodes"]'] : [])] : [entry.id === 'plugin-route' ? button('open-surface') : composer];
+      const controls = entry.route === '/' ? ['[data-testid="open-chain-table"]', composer, ...(entry.rendering ? ['[aria-label="搜索节点"]'] : [])] : [entry.id === 'plugin-route' ? button('open-surface') : composer];
       const bodyRegion = await page.$('[data-session-surface-region]');
       const heldGraphResponses = [];
       if (entry.draftPicker) {
@@ -919,10 +920,10 @@ await runPackagedProof(async ({ page, api, base, fixture, evidence, screenshot }
       }
       await fill(`${proofSurface} input`, `Local ${entry.id} Surface draft`);
       await page.locator(`${proofSurface} [data-surface-proof="count"] button`).click();
-      await page.locator('aside [aria-label="Close sidebar"]').click();
+      await page.locator('aside [aria-label="收起侧栏"]').click();
       await page.waitForFunction(() => document.querySelector('aside').getBoundingClientRect().width < 1);
       await settleSurface();
-      const reopen = 'header [aria-label="Open sidebar"]'; await page.waitForSelector(reopen, { visible: true });
+      const reopen = 'header [aria-label="展开侧栏"]'; await page.waitForSelector(reopen, { visible: true });
       await assertPointerTarget(reopen);
       const chrome = await page.$eval(reopen, node => {
         const header = node.closest('header').getBoundingClientRect(), frame = document.querySelector('[data-surface-proof="surface"]').closest('[data-plugin-session-surface-frame]').getBoundingClientRect();
@@ -938,7 +939,7 @@ await runPackagedProof(async ({ page, api, base, fixture, evidence, screenshot }
       if (entry.draftPicker) { await page.locator('[data-testid="practice-props-chip"]').click(); await exerciseDraftPicker('no-plugin-surface'); assert.equal(await page.$(proofSurface), null); }
       await openProof('pending'); await page.waitForSelector(proofSurface, { visible: true });
       const expiredCount = await page.$(`${proofSurface} [data-surface-proof="count"] button`);
-      if (entry.id === 'native-teach') { await page.locator('aside [aria-label="Home"]').click(); await page.waitForFunction(() => location.pathname === '/'); }
+      if (entry.id === 'native-teach') { await page.locator('aside [aria-label="主页"]').click(); await page.waitForFunction(() => location.pathname === '/'); }
       else await openFixtureSession();
       await page.waitForSelector(proofSurface, { hidden: true });
       assert.equal(await expiredCount.evaluate(node => node.isConnected), false); await expiredCount.evaluate(node => node.click());
@@ -998,7 +999,7 @@ await runPackagedProof(async ({ page, api, base, fixture, evidence, screenshot }
     const modalTabEvents = await page.evaluate(() => window.__showcaseSurfaceModalTabs);
     assert.deepEqual(modalTabEvents, [{ shift: false, defaultPrevented: true }, { shift: true, defaultPrevented: true }]);
     await screenshot(`public-surface-behind-${origin}`, { fullPage: false });
-    await page.locator(origin === 'dialog' ? `${modal} button[aria-label="Close dialog"]` : '[data-testid="settings-close"]').click();
+    await page.locator(origin === 'dialog' ? `${modal} button[aria-label="关闭对话框"]` : '[data-testid="settings-close"]').click();
     await page.waitForSelector(modal, { hidden: true });
     assert.equal(await modalSurface.evaluate(node => node.isConnected && node === document.querySelector('[data-surface-proof="surface"]') && !node.closest('[inert]')), true, 'Closing modal mount must not abort a page/plugin-owned Surface');
     await fill(`${proofSurface} input`, `Survived ${origin} mount teardown`);
@@ -1018,7 +1019,7 @@ await runPackagedProof(async ({ page, api, base, fixture, evidence, screenshot }
   assert.equal((await api("/api/plugins")).payload.plugins.find(value => value.id === "ui-showcase").status, "disabled");
   // Disabled view renders a Back-to-home Link; it does not redirect.
   // Assert that native fallback before moving to the re-enabled session proof.
-  await page.waitForFunction(() => document.querySelector('main')?.textContent.includes('This plugin is disabled.'));
+  await page.waitForFunction(() => document.querySelector('main')?.textContent.includes('该插件已禁用。'));
   await api("/api/plugins/ui-showcase", "PUT", { enabled: true });
   await page.goto(base + `/chat/${fixture.chatId}`, { waitUntil: "domcontentloaded" });
   await page.waitForSelector('main [data-testid="composer"] [contenteditable="true"]', { visible: true });

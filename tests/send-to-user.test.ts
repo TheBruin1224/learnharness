@@ -215,7 +215,7 @@ describe("send_to_user extraction and Markdown", () => {
 		assert.deepEqual(teacherProseBlocks(messages), ["First.", "Second.", "Third."]);
 		assert.equal(coverageOf(messages, [], "fixture").uncoveredCount, 1);
 		const md = sessionMarkdown(messages, { anchors: false });
-		assert.equal(md, "### Teacher\n\nFirst.\n\n### Teacher\n\nSecond.\n\n### Teacher\n\nThird.");
+		assert.equal(md, "### 导师\n\nFirst.\n\n### 导师\n\nSecond.\n\n### 导师\n\nThird.");
 		const record = chatStore.createChat("Synthetic extraction");
 		assert.equal(transcriptView({ ...record, messages }), "# Synthetic extraction\n\nTEACHER [a1] First.\n\nTEACHER [a1] Second.\n\nTEACHER [a1] Third.");
 		const legacy = assistant([fauxText("Old text."), fauxThinking("Old thinking.")], "legacy");
@@ -227,7 +227,7 @@ describe("send_to_user extraction and Markdown", () => {
 		const message = assistant([fauxText("Keep this."), outputCall("Do not treat this as delivered.")]);
 		const messages = [message, ack("send-1", true)];
 		assert.deepEqual(teacherProseBlocks(messages), ["Keep this."]);
-		assert.equal(sessionMarkdown(messages, { anchors: false }), "### Teacher\n\nKeep this.");
+		assert.equal(sessionMarkdown(messages, { anchors: false }), "### 导师\n\nKeep this.");
 		const record = chatStore.createChat("Failed output fixture");
 		assert.ok(!transcriptView({ ...record, messages }).includes("Do not treat"));
 		const coverage = coverageOf([assistant([outputCall()]), ack("send-1", true)], [], "fixture");
@@ -245,7 +245,7 @@ describe("send_to_user interrupted generations", () => {
 			assert.deepEqual(prose(projectView(JSON.parse(JSON.stringify(messages)))), ["Keep ordinary text."]);
 			assert.deepEqual(messageViewLines(message, message.id), ["TEACHER [a1] Keep ordinary text."]);
 			assert.deepEqual(teacherProseBlocks(messages), ["Keep ordinary text."]);
-			assert.equal(sessionMarkdown(messages, { anchors: false }), "### Teacher\n\nKeep ordinary text.");
+			assert.equal(sessionMarkdown(messages, { anchors: false }), "### 导师\n\nKeep ordinary text.");
 			const onlyOutput = { ...assistant([outputCall("Unfinished output.")]), stopReason };
 			assert.equal(coverageOf([onlyOutput], [], "fixture").uncoveredCount, 0);
 		});

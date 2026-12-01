@@ -1,5 +1,7 @@
 // Page-bound review, using only the public plugin UI and RPC contracts.
 const ratings = ["Again", "Hard", "Good", "Easy"];
+// Rating palettes key off these English ids through CSS vars; display text uses ratingLabels.
+const ratingLabels = ["重来", "困难", "良好", "简单"];
 const ratingOptions = label => {
   const color = `var(--fc-rating-${label.toLowerCase()})`;
   const tint = percent => `color-mix(in srgb, ${color} ${percent}%, transparent)`;
@@ -18,10 +20,10 @@ const el = (tag, className, text) => {
   return node;
 };
 const interval = ms => {
-  if (ms < 60000) return `${Math.max(1, Math.round(ms / 1000))}s`;
-  if (ms < 3600000) return `${Math.round(ms / 60000)}m`;
-  if (ms < 86400000) return `${Math.round(ms / 3600000)}h`;
-  return `${Math.round(ms / 86400000)}d`;
+  if (ms < 60000) return `${Math.max(1, Math.round(ms / 1000))}秒`;
+  if (ms < 3600000) return `${Math.round(ms / 60000)}分钟`;
+  if (ms < 86400000) return `${Math.round(ms / 3600000)}小时`;
+  return `${Math.round(ms / 86400000)}天`;
 };
 function lifetime(...parents) {
   const controller = new AbortController();
@@ -70,11 +72,11 @@ export function createReviewController({ ctx, signal, button, markdown, onRated 
       const stage = el("div", "fc-review-stage"), title = el("h2", "fc-review-title");
       stage.tabIndex = -1;
       stage.setAttribute("role", "group");
-      stage.setAttribute("aria-label", practice ? "Flashcard practice" : "Flashcard review");
+      stage.setAttribute("aria-label", practice ? "闪卡练习" : "闪卡复习");
       stage.setAttribute("data-plugin-initial-focus", "");
       title.hidden = true;
       const card = el("div", "fc-review-card"), footer = el("div", "fc-review-footer"), bottom = el("div", "fc-review-bottom");
-      const practiceNote = practice ? el("p", "fc-review-meta fc-practice-note", "Practice mode does not change your review schedule.") : null;
+      const practiceNote = practice ? el("p", "fc-review-meta fc-practice-note", "练习模式不会改变你的复习计划。") : null;
       stage.append(title, card, bottom, footer);
       root.append(stage);
       if (practiceNote) root.append(practiceNote);
@@ -117,9 +119,9 @@ export function createReviewController({ ctx, signal, button, markdown, onRated 
         // Capture this presentation's cue so an overlapping stale control cannot
         // reveal consumed material or advance the shared queue a second time.
         const cs = reset(), index = practiceIndex, cue = practiceCards[index];
-        if (!cue) { footer.append(el("p", "fc-review-meta", "Practice complete.")); return; }
+        if (!cue) { footer.append(el("p", "fc-review-meta", "练习完成。")); return; }
         const remaining = practiceCards.length - index - 1;
-        const { answer, actions } = question(cue, cs, `${remaining} ${remaining === 1 ? 'card' : 'cards'} remaining`);
+        const { answer, actions } = question(cue, cs, `${remaining} 张卡片剩余`);
         let revealButton;
         revealAction = () => {
           if (revealed || cs.aborted || index !== practiceIndex) return;
@@ -131,21 +133,21 @@ export function createReviewController({ ctx, signal, button, markdown, onRated 
             if (cs.aborted || !revealed || index !== practiceIndex) return;
             focusOwned(); practiceIndex++; nextPractice();
           };
-          control(actions, "Next", () => advanceAction?.(), cs, "Space", { variant: "outline" });
+          control(actions, "下一张", () => advanceAction?.(), cs, "空格", { variant: "outline" });
         };
-        revealButton = control(actions, "Reveal answer", () => revealAction?.(), cs, "Space", { variant: "outline" });
+        revealButton = control(actions, "显示答案", () => revealAction?.(), cs, "空格", { variant: "outline" });
       }
-      const retry = (parent, cs) => button(parent, "Retry next card", nextReview, cs);
+      const retry = (parent, cs) => button(parent, "稍后再复习这张", nextReview, cs);
       async function nextReview() {
         if (content.signal.aborted) return;
         const pending = reset();
-        footer.append(el("p", "fc-review-meta", "Loading next card…"));
+        footer.append(el("p", "fc-review-meta", "正在加载下一张…"));
         try {
           const result = await ctx.call("next-review", scope);
           if (pending.aborted) return;
           const cs = reset();
           if (!result.ticket) {
-            footer.append(el("p", "fc-review-meta", result.nextDue ? `No cards ready. Next due ${new Date(result.nextDue).toLocaleString()}.` : "No cards due in this selection."));
+            footer.append(el("p", "fc-review-meta", result.nextDue ? `暂无到期卡片。下次到期时间为 ${new Date(result.nextDue).toLocaleString()}。` : "当前选择范围内没有到期卡片。"));
             if (result.nextDue) {
               const arm = () => {
                 if (cs.aborted) return;
@@ -157,7 +159,7 @@ export function createReviewController({ ctx, signal, button, markdown, onRated 
             return;
           }
           const ticket = result.ticket;
-          const { answer, actions, error } = question(ticket, cs, result.remaining === undefined ? undefined : `${result.remaining} ready`);
+          const { answer, actions, error } = question(ticket, cs, result.remaining === undefined ? undefined : `${result.remaining} 张待复习`);
           let revealButton, retryButton, revealBusy = false, ratingBusy = false;
           const requests = new Map();
           const failed = cause => {
@@ -201,7 +203,7 @@ export function createReviewController({ ctx, signal, button, markdown, onRated 
                 try { void Promise.resolve(onRated?.()).catch(() => {}); } catch { /* A refresh cannot undo an accepted grade. */ }
                 if (!cs.aborted) await nextReview();
               };
-              ratings.forEach((label, index) => ratingButtons.push(control(actions, `${label} · ${interval(result.intervals[index + 1])}`, () => rateAction?.(index + 1), cs, String(index + 1), ratingOptions(label))));
+              ratings.forEach((label, index) => ratingButtons.push(control(actions, `${ratingLabels[index]} · ${interval(result.intervals[index + 1])}`, () => rateAction?.(index + 1), cs, String(index + 1), ratingOptions(label))));
             } catch (cause) { failed(cause); }
             finally {
               revealBusy = false;
@@ -210,7 +212,7 @@ export function createReviewController({ ctx, signal, button, markdown, onRated 
               }
             }
           };
-          revealButton = control(actions, "Reveal answer", () => revealAction?.(), cs, "Space", { variant: "outline" });
+          revealButton = control(actions, "显示答案", () => revealAction?.(), cs, "空格", { variant: "outline" });
         } catch (cause) {
           if (pending.aborted) return;
           const cs = reset();
@@ -245,7 +247,7 @@ export function createReviewController({ ctx, signal, button, markdown, onRated 
     try {
       // Capture the active page now, never after awaiting a review RPC. Content
       // can mount either during this call or later; it owns starting the request.
-      handle = ctx.ui.openSurface({ title: practice ? "Flashcard practice" : "Flashcard review", background: "dimmed", content: mount, onClose: close }, { signal: session.signal });
+      handle = ctx.ui.openSurface({ title: practice ? "闪卡练习" : "闪卡复习", background: "dimmed", content: mount, onClose: close }, { signal: session.signal });
       if (closed) handle.dispose();
     } catch (cause) { close(); throw cause; }
   }

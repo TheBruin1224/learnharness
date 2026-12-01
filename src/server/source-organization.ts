@@ -34,7 +34,7 @@ export function createSourceDirectory(deps: { chatStore: ChatStore; graphStore: 
 		const directory = read();
 		if (action.action === "rename-source") {
 			const entry = directory.sources.find((s) => s.id === action.id);
-			if (!entry || entry.kind === "missing") throw new SourceOrganizationInputError("Source no longer exists.");
+			if (!entry || entry.kind === "missing") throw new SourceOrganizationInputError("该来源已不存在。");
 			if (entry.kind === "chat") deps.chatStore.renameChat(entry.id, action.name);
 			else {
 				const state = directory.organization;
@@ -77,10 +77,10 @@ export async function readOrganizationAction(request: Request): Promise<unknown>
 	const limit = 64 * 1024;
 	if (Number(request.headers.get("content-length")) > limit) {
 		void request.body?.cancel().catch(() => undefined);
-		throw new SourceOrganizationInputError("Source organization request is too large.");
+		throw new SourceOrganizationInputError("来源整理请求过大。");
 	}
 	const reader = request.body?.getReader();
-	if (!reader) throw new SourceOrganizationInputError("Missing source organization action.");
+	if (!reader) throw new SourceOrganizationInputError("缺少来源整理操作。");
 	const chunks: Uint8Array[] = [];
 	let total = 0;
 	try {
@@ -88,7 +88,7 @@ export async function readOrganizationAction(request: Request): Promise<unknown>
 			const { value, done } = await reader.read();
 			if (done) break;
 			total += value.byteLength;
-			if (total > limit) throw new SourceOrganizationInputError("Source organization request is too large.");
+			if (total > limit) throw new SourceOrganizationInputError("来源整理请求过大。");
 			chunks.push(value);
 		}
 		const bytes = new Uint8Array(total);
@@ -97,7 +97,7 @@ export async function readOrganizationAction(request: Request): Promise<unknown>
 		return JSON.parse(new TextDecoder().decode(bytes));
 	} catch (error) {
 		if (error instanceof SourceOrganizationInputError) throw error;
-		throw new SourceOrganizationInputError("Could not read source organization action.");
+		throw new SourceOrganizationInputError("无法读取来源整理操作。");
 	} finally {
 		void reader.cancel().catch(() => undefined);
 		reader.releaseLock();

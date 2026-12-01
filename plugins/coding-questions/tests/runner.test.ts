@@ -169,7 +169,7 @@ test("reports missing executables and synchronous invalid spawn arguments as err
     const result = await runTests({ ...f, tests });
     assert.equal(result.status, "error");
     assert.equal(result.exitCode, null);
-    assert.match(result.message!, /launch/i);
+    assert.match(result.message!, /无法启动/);
     await assertEmptyWorkspace(f.dataDirectory, f.questionId);
   }
 });
@@ -242,7 +242,7 @@ test("UTF-8 output caps drop only incomplete truncated suffixes and preserve com
 test("rejects path-escaping question IDs before any filesystem effects", async (t) => {
   const f = await fixture(t);
   for (const questionId of ["", ".", "..", "../escape", "a/b", "a\\b", "/absolute", "a\0b"]) {
-    await assert.rejects(runTests({ ...f, questionId, tests: nodeTests("") }), /safe path segment/);
+    await assert.rejects(runTests({ ...f, questionId, tests: nodeTests("") }), /安全的路径段/);
   }
   await assert.rejects(access(f.dataDirectory));
 });
@@ -313,7 +313,7 @@ test("fixed 30 second timeout settles with ordinary and escaped inherited-pipe d
       const result = await runTests({ ...f, tests: nodeTests(descendantSource, [marker]) });
       assert.ok(Date.now() - started >= 29_900);
       assert.equal(result.status, "error");
-      assert.match(result.message!, /30 second timeout/);
+      assert.match(result.message!, /30 秒超时/);
       for (const pid of JSON.parse(result.stdout)) assertDead(pid);
       assert.equal(await readFile(marker, "utf8"), result.stdout);
       await assertEmptyWorkspace(f.dataDirectory, f.questionId);
@@ -329,7 +329,7 @@ test("fixed 30 second timeout settles with ordinary and escaped inherited-pipe d
         assert.ok(Date.now() - started >= 29_900);
         assert.equal(result.status, "error");
         assert.equal(result.exitCode, 0); // Driver exit observed before deadline.
-        assert.match(result.message!, /30 second timeout/);
+        assert.match(result.message!, /30 秒超时/);
         assertDead(rootPid!);
         await assertEmptyWorkspace(f.dataDirectory, f.questionId);
         process.kill(escapedPid!, 0);

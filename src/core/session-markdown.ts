@@ -67,8 +67,15 @@ function markdownContext(messages: ReadonlyArray<LhMessage>): MarkdownContext {
 	return { messages, calls, failedOutputCalls: failedOutputCallIds(messages) };
 }
 
-/** solvedWithHints → "Solved with hints" — the outcome enum reads as prose. */
+/** solvedWithHints → "经提示解决" — the outcome enum reads as prose. */
+const OUTCOME_LABELS: Record<string, string> = {
+	solved: "已解决",
+	solvedWithHints: "经提示解决",
+	gaveUp: "放弃",
+	partial: "部分完成",
+};
 function outcomeLabel(outcome: string): string {
+	if (OUTCOME_LABELS[outcome] !== undefined) return OUTCOME_LABELS[outcome]!;
 	const spaced = outcome.replace(/([a-z])([A-Z])/g, (_, lo: string, hi: string) => `${lo} ${hi.toLowerCase()}`);
 	return spaced.charAt(0).toUpperCase() + spaced.slice(1);
 }
@@ -83,12 +90,12 @@ function toolResultBody(result: ToolResultMessage, ctx?: MarkdownContext): { hea
 			const annotation = readPluginQuestionMessageAnnotation(message, contentIndex);
 			return annotation.status !== "absent" && pluginQuestionResultMatches(result as LhMessage, { messageId: message.id, contentIndex, toolCallId: block.id, toolName: block.name }, annotation);
 		}));
-		if (!bound) return { heading: "Question", body: ["Question unavailable"] };
-		if (cancellation) return { heading: "Question", body: ["The question was cancelled without a learner answer."] };
-		const body = [`**Answer:** ${typeof pluginAnswer!.answer === "string" ? pluginAnswer!.answer : JSON.stringify(pluginAnswer!.answer)}`];
-		if (pluginAnswer!.thinking !== undefined) body.push(`**Thinking:** ${pluginAnswer!.thinking}`);
-		if (pluginAnswer!.readingThinking !== undefined) body.push(`**Reading thinking:** ${pluginAnswer!.readingThinking}`);
-		return { heading: "Learner answer", body };
+		if (!bound) return { heading: "问题", body: ["问题不可用"] };
+		if (cancellation) return { heading: "问题", body: ["该问题已被取消，学习者未作答。"] };
+		const body = [`**回答：**${typeof pluginAnswer!.answer === "string" ? pluginAnswer!.answer : JSON.stringify(pluginAnswer!.answer)}`];
+		if (pluginAnswer!.thinking !== undefined) body.push(`**思路：**   ${String(pluginAnswer!.thinking).trim()}`);
+		if (pluginAnswer!.readingThinking !== undefined) body.push(`**阅读思路：**   ${String(pluginAnswer!.readingThinking).trim()}`);
+		return { heading: "学习者回答", body };
 	}
 	const out = result.details as
 		| Partial<{
@@ -111,32 +118,32 @@ function toolResultBody(result: ToolResultMessage, ctx?: MarkdownContext): { hea
 	) {
 		const heading =
 			result.toolName === "quiz"
-				? "Quiz"
+				? "测验"
 				: result.toolName === "probe"
-					? "Probe"
+					? "摸底"
 					: result.toolName === "recall"
-						? "Recall"
-						: "Recall check"; // explain — the teach free-recall name
-		const question = typeof out?.questionText === "string" && out.questionText ? out.questionText : "(no question text)";
-		const body = [`**Q:** ${question}`];
-		if (out?.dismissed === true) body.push("The learner skipped this check.");
-		else if (out?.dontKnow === true) body.push("The learner did not know.");
-		else if (out?.correct === true) body.push("The learner answered correctly.");
-		else if (out?.correct === false) body.push("The learner answered incorrectly.");
-		else if (typeof out?.text === "string" && out.text.trim()) body.push(`The learner answered in his own words: ${out.text.trim()}`);
-		if (typeof out?.note === "string" && out.note) body.push(`*(his thinking: ${out.note})*`);
+						? "回忆"
+						: "回忆检查"; // explain — the teach free-recall name
+		const question = typeof out?.questionText === "string" && out.questionText ? out.questionText : "（无题干）";
+		const body = [`**问：**${question}`];
+		if (out?.dismissed === true) body.push("学习者跳过了此检查。");
+		else if (out?.dontKnow === true) body.push("学习者不知道答案。");
+		else if (out?.correct === true) body.push("学习者回答正确。");
+		else if (out?.correct === false) body.push("学习者回答错误。");
+		else if (typeof out?.text === "string" && out.text.trim()) body.push(`学习者用自己的话回答：${out.text.trim()}`);
+		if (typeof out?.note === "string" && out.note) body.push(`*（其思路：${out.note}）*`);
 		return { heading, body };
 	}
 
 	const pluginProblem = readPluginProblemSnapshot((result.details as { pluginProblem?: unknown } | undefined)?.pluginProblem);
 	if (pluginProblem && ctx && pluginProblemById(ctx.messages, pluginProblem.problemId)) {
-		return { heading: "Problem", body: [pluginProblem.input.statement] };
+		return { heading: "题目", body: [pluginProblem.input.statement] };
 	}
 	if (ctx !== undefined && result.toolName === PRACTICE_PROBLEM_TOOL) {
 		const statement = ctx.calls.get(result.toolCallId)?.args?.statement;
 		return {
-			heading: "Problem",
-			body: [typeof statement === "string" && statement.trim() ? statement.trim() : "(no statement)"],
+			heading: "题目",
+			body: [typeof statement === "string" && statement.trim() ? statement.trim() : "（无题目陈述）"],
 		};
 	}
 
@@ -144,33 +151,33 @@ function toolResultBody(result: ToolResultMessage, ctx?: MarkdownContext): { hea
 		const args = ctx.calls.get(result.toolCallId)?.args;
 		const outcome = typeof args?.outcome === "string" && args.outcome.trim() ? args.outcome.trim() : "";
 		const verdict = typeof args?.verdict === "string" && args.verdict.trim() ? args.verdict.trim() : undefined;
-		if (outcome === "dismissed") return { heading: "Concluded", body: ["The learner skipped this problem."] };
-		const label = outcome !== "" ? `**${outcomeLabel(outcome)}.**` : "**Concluded.**";
+		if (outcome === "dismissed") return { heading: "已收束", body: ["学习者跳过了此题。"] };
+		const label = outcome !== "" ? `**${outcomeLabel(outcome)}。**` : "**已收束。**";
 		const body = [verdict !== undefined ? `${label} ${verdict}` : label];
 		// The reveal (owner round, 2026-10-05): the solution committed at
 		// pose time — the newest cleanly-posed problem before this conclude.
 		const input = problemInputForConclude(ctx.messages, result.toolCallId);
 		const solution = typeof input?.modelSolution === "string" && input.modelSolution.trim() ? input.modelSolution.trim() : undefined;
-		if (solution !== undefined) body.push(`> **Model solution**\n>\n> ${solution.replace(/\n/g, "\n> ")}`);
-		return { heading: "Concluded", body };
+		if (solution !== undefined) body.push(`> **参考解答**\n>\n> ${solution.replace(/\n/g, "\n> ")}`);
+		return { heading: "已收束", body };
 	}
 
 	if (result.toolName === "ask_user_question") {
-		const question = typeof out?.questionText === "string" && out.questionText ? out.questionText : "(no question text)";
-		const body = [`**Q:** ${question}`];
+		const question = typeof out?.questionText === "string" && out.questionText ? out.questionText : "（无题干）";
+		const body = [`**问：**${question}`];
 		const chosen = [
 			...(Array.isArray(out?.answers) ? out!.answers! : []),
 			...(typeof out?.other === "string" && out.other.trim() ? [out.other.trim()] : []),
 		];
-		if (typeof out?.text === "string" && out.text.trim()) body.push(`The learner answered: ${out.text.trim()}`);
-		else if (chosen.length > 0) body.push(`The learner chose: ${chosen.join(", ")}`);
-		else if (out?.dismissed === true) body.push("The learner skipped this question.");
-		if (typeof out?.note === "string" && out.note) body.push(`*(his thinking: ${out.note})*`);
-		return { heading: "Question", body };
+		if (typeof out?.text === "string" && out.text.trim()) body.push(`学习者回答：${out.text.trim()}`);
+		else if (chosen.length > 0) body.push(`学习者选择：${chosen.join("、")}`);
+		else if (out?.dismissed === true) body.push("学习者跳过了此问题。");
+		if (typeof out?.note === "string" && out.note) body.push(`*（其思路：${out.note}）*`);
+		return { heading: "问题", body };
 	}
 
 	// Parity with the line builder: other clean tool results are one line.
-	return { heading: "Tool", body: [`*${result.toolName} result delivered*`] };
+	return { heading: "工具", body: [`*${result.toolName} 结果已送达*`] };
 }
 
 /**
@@ -190,27 +197,27 @@ export function messageMarkdown(
 
 	if (message.role === "custom" && message.customType === "plugin-problem-submission") {
 		const submitted = readPluginProblemSubmission(message.details);
-		if (submitted) parts.push(`### Learner${anchor}\n\n\`\`\`json\n${JSON.stringify({ submission: submitted.submission, thinking: submitted.thinking, ...(submitted.processing ? { processing: submitted.processing } : {}) }, null, 2)}\n\`\`\``);
+		if (submitted) parts.push(`### 学习者${anchor}\n\n\`\`\`json\n${JSON.stringify({ submission: submitted.submission, thinking: submitted.thinking, ...(submitted.processing ? { processing: submitted.processing } : {}) }, null, 2)}\n\`\`\``);
 	} else if (role === "user") {
 		for (const text of userFacingTextOf((message as { content: unknown }).content)) {
-			parts.push(`### Learner${anchor}\n\n${citationsToReadableText(text).trim()}`);
+			parts.push(`### 学习者${anchor}\n\n${citationsToReadableText(text).trim()}`);
 		}
 	} else if (role === "assistant") {
 		for (const text of userFacingTextOf((message as { content: unknown }).content, ctx?.failedOutputCalls ?? failedOutputCallIds([message]))) {
-			parts.push(`### Teacher${anchor}\n\n${text.trim()}`);
+			parts.push(`### 导师${anchor}\n\n${text.trim()}`);
 		}
 		if (message.role === "assistant" && Array.isArray(message.content)) {
 			for (const [contentIndex, block] of message.content.entries()) {
 				if (block.type !== "toolCall") continue;
 				const annotation = readPluginQuestionMessageAnnotation(message, contentIndex);
-				if (annotation.status === "posed") parts.push(`### Question${anchor}\n\n${annotation.snapshot.input.question}`);
+				if (annotation.status === "posed") parts.push(`### 问题${anchor}\n\n${annotation.snapshot.input.question}`);
 			}
 		}
 	} else if (role === "toolResult") {
 		const result = message as ToolResultMessage;
 		if (result.isError || result.toolName === SEND_TO_USER_TOOL) return null; // retry context or output ack, not learning evidence
 		const { heading, body } = toolResultBody(result, ctx);
-		parts.push(`### ${heading}${anchor}\n\n${citationsToReadableText(body.join("\n\n"))}`);
+		parts.push(`### ${heading}${anchor}\n\n${citationsToReadableText(body.join("\n\n"))}\n`);
 	}
 
 	// custom markers are invisible, same as the extraction view.

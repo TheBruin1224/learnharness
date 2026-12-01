@@ -689,7 +689,7 @@ test("refusal stop reason → error", async (t) => {
 		streamEvent({ type: "message_delta", delta: { stop_reason: "refusal" }, usage: {} }),
 		streamEvent({ type: "message_stop" }),
 	]);
-	assert.equal(getErrorMessage(events), "The model refused to complete the request");
+	assert.equal(getErrorMessage(events), "模型拒绝完成该请求");
 });
 
 /** What the CLI streams when a response breaks off and it retries: the open block closed, then a marked message_stop. */

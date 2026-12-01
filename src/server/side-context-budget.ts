@@ -2,7 +2,7 @@ import { retryDrops } from "../core/input-events.ts";
 import { cliContextWindowOf, type LhMessage } from "../core/native-messages.ts";
 import { CLAUDE_CODE_API, CLAUDE_CODE_PROVIDER } from "../agent/claude-code/constants.ts";
 
-export const SIDE_CONTEXT_BUDGET_ERROR = "New side-chat exchanges exceed the selected model's context budget. The tutor paused before sending this request. Completed work and all pending side exchanges have been kept. Retry to let normal compaction free older lesson history, or select a model with a larger context window.";
+export const SIDE_CONTEXT_BUDGET_ERROR = "新的旁路对话内容超出所选模型的上下文预算。导师在发送该请求前已暂停。已完成的内容与所有待发送的旁路对话均已保留。重试可让正常压缩释放较早的课程历史，或选择上下文窗口更大的模型。";
 
 /** The CLI catalog contains placeholders, not capacity. Use only the latest
  * genuine session report for the selected identity. A Retry may look through

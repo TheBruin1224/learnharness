@@ -71,14 +71,14 @@ function callMsg(id: string, callId: string, name: string, args: unknown): LhMes
 describe("messageMarkdown", () => {
 	it("renders speaker blocks with the id anchor", () => {
 		const md = messageMarkdown(user("u1", "teach me the chain rule"), "u1");
-		assert.equal(md, "### Learner · u1\n\nteach me the chain rule");
+		assert.equal(md, "### 学习者 · u1\n\nteach me the chain rule");
 		const md2 = messageMarkdown(teacher("a1", "The derivative measures change."), "a1");
-		assert.equal(md2, "### Teacher · a1\n\nThe derivative measures change.");
+		assert.equal(md2, "### 导师 · a1\n\nThe derivative measures change.");
 	});
 
 	it("anchors off — the same document without the ids (the user export)", () => {
 		const md = messageMarkdown(user("u1", "hello"), "u1", false);
-		assert.equal(md, "### Learner\n\nhello");
+		assert.equal(md, "### 学习者\n\nhello");
 	});
 
 	it("quiz blocks: question + outcome + the learner's note", () => {
@@ -86,10 +86,10 @@ describe("messageMarkdown", () => {
 			result("r1", "q1", "quiz", { questionText: "What is a derivative?", correct: false, dontKnow: false, note: "mixed up signs" }),
 			"r1",
 		)!;
-		assert.match(md, /^### Quiz · r1$/m);
-		assert.match(md, /\*\*Q:\*\* What is a derivative\?/);
-		assert.match(md, /The learner answered incorrectly\./);
-		assert.match(md, /\*\(his thinking: mixed up signs\)\*/);
+		assert.match(md, /^### 测验 · r1$/m);
+		assert.match(md, /\*\*问：\*\*What is a derivative\?/);
+		assert.match(md, /学习者回答错误。/);
+		assert.match(md, /\*（其思路：mixed up signs）\*/);
 	});
 
 	it("explain results: the learner's own words are shown", () => {
@@ -97,8 +97,8 @@ describe("messageMarkdown", () => {
 			result("r1", "e1", "explain", { questionText: "Why does Mercury stay near the Sun?", text: "it never strays far" }),
 			"r1",
 		)!;
-		assert.match(md, /^### Recall check · r1$/m);
-		assert.match(md, /The learner answered in his own words: it never strays far/);
+		assert.match(md, /^### 回忆检查 · r1$/m);
+		assert.match(md, /学习者用自己的话回答：it never strays far/);
 	});
 
 	it("probe-phase questions export under their own names (owner, 2026-10-09)", () => {
@@ -106,12 +106,12 @@ describe("messageMarkdown", () => {
 			result("r1", "p1", "probe", { questionText: "What is a derivative?", correct: true, dontKnow: false }),
 			"r1",
 		)!;
-		assert.match(probe, /^### Probe · r1$/m);
+		assert.match(probe, /^### 摸底 · r1$/m);
 		const recall = messageMarkdown(
 			result("r2", "rr1", "recall", { questionText: "Why does Mercury stay near the Sun?", text: "it never strays far" }),
 			"r2",
 		)!;
-		assert.match(recall, /^### Recall · r2$/m);
+		assert.match(recall, /^### 回忆 · r2$/m);
 	});
 
 	it("ask blocks: question + chosen options + free text", () => {
@@ -119,17 +119,17 @@ describe("messageMarkdown", () => {
 			result("r1", "a1", "ask_user_question", { questionText: "Which way?", answers: ["second"], other: "also the third" }),
 			"r1",
 		)!;
-		assert.match(chosen, /^### Question · r1$/m);
-		assert.match(chosen, /The learner chose: second, also the third/);
+		assert.match(chosen, /^### 问题 · r1$/m);
+		assert.match(chosen, /学习者选择：second、also the third/);
 		const free = messageMarkdown(
 			result("r2", "a2", "ask_user_question", { questionText: "Why?", text: "because" }),
 			"r2",
 		)!;
-		assert.match(free, /The learner answered: because/);
+		assert.match(free, /学习者回答：because/);
 	});
 
 	it("other clean tool results: one line; failed calls and markers: nothing", () => {
-		assert.equal(messageMarkdown(result("r1", "j1", "research", { brief: "long" }), "r1"), "### Tool · r1\n\n*research result delivered*");
+		assert.equal(messageMarkdown(result("r1", "j1", "research", { brief: "long" }), "r1"), "### 工具 · r1\n\n*research 结果已送达*\n");
 		assert.equal(messageMarkdown(result("r2", "j2", "research", {}, true), "r2"), null, "a failed call is retry context");
 		assert.equal(messageMarkdown(user("u3", "   "), "u3"), null, "empty text renders nothing");
 	});
@@ -147,7 +147,7 @@ describe("sessionMarkdown — the practice join (owner-approved, 2026-10-06)", (
 			result("r1", "call-p1", "problem", null),
 		];
 		const md = sessionMarkdown(messages);
-		assert.ok(md.includes("### Problem"), "the Problem heading renders");
+		assert.ok(md.includes("### 题目"), "the Problem heading renders");
 		assert.ok(md.includes("Push the prior through the learning transition."), "the statement renders");
 		assert.ok(!md.includes("Two phases"), "the solution does NOT leak at pose time");
 	});
@@ -163,9 +163,9 @@ describe("sessionMarkdown — the practice join (owner-approved, 2026-10-06)", (
 			result("r2", "call-c1", "conclude", null),
 		];
 		const md = sessionMarkdown(messages);
-		assert.ok(md.includes("### Concluded"), "the Concluded heading renders");
-		assert.ok(md.includes("**Solved with hints.** Right answer, one nudge."), "outcome reads as prose, then the verdict");
-		assert.ok(md.includes("> **Model solution**"), "the reveal block quotes the committed solution");
+		assert.ok(md.includes("### 已收束"), "the Concluded heading renders");
+		assert.ok(md.includes("**经提示解决。** Right answer, one nudge."), "outcome reads as prose, then the verdict");
+		assert.ok(md.includes("> **参考解答**"), "the reveal block quotes the committed solution");
 		assert.ok(md.includes("> Bayes, twice over."), "the solution text carries the blockquote prefix");
 	});
 
@@ -177,9 +177,9 @@ describe("sessionMarkdown — the practice join (owner-approved, 2026-10-06)", (
 			result("r2", "call-c1", "conclude", null),
 		];
 		const md = sessionMarkdown(messages);
-		assert.ok(md.includes("The learner skipped this problem."), "the dismissal reads as a skip");
+		assert.ok(md.includes("学习者跳过了此题。"), "the dismissal reads as a skip");
 		assert.ok(!md.includes("The answer."), "no reveal on a skipped problem — the card's refusal law");
-		assert.ok(md.includes("### Problem"), "the statement still renders (it was on screen)");
+		assert.ok(md.includes("### 题目"), "the statement still renders (it was on screen)");
 	});
 
 	it("an errored pose renders nothing — the failed-tool law holds for practice", () => {
@@ -188,7 +188,7 @@ describe("sessionMarkdown — the practice join (owner-approved, 2026-10-06)", (
 			result("r1", "call-p1", "problem", null, true),
 		];
 		const md = sessionMarkdown(messages);
-		assert.ok(!md.includes("### Problem"), "no problem block");
+		assert.ok(!md.includes("### 题目"), "no problem block");
 		assert.ok(!md.includes("Never acked."), "no statement either — the pose never happened");
 	});
 });
@@ -196,12 +196,12 @@ describe("sessionMarkdown — the practice join (owner-approved, 2026-10-06)", (
 describe("sessionMarkdown", () => {
 	it("assembles blocks in order under the title header, skipping nothings", () => {
 		const md = sessionMarkdown([user("u1", "go"), teacher("a1", "First."), user("u2", "  ")], { title: "My session" });
-		assert.equal(md, "# My session\n\n### Learner · u1\n\ngo\n\n### Teacher · a1\n\nFirst.");
+		assert.equal(md, "# My session\n\n### 学习者 · u1\n\ngo\n\n### 导师 · a1\n\nFirst.");
 	});
 
 	it("no title → no header; anchors default on", () => {
 		const md = sessionMarkdown([user("u1", "go")]);
-		assert.equal(md, "### Learner · u1\n\ngo");
+		assert.equal(md, "### 学习者 · u1\n\ngo");
 	});
 
 	it("the seam split (owner, 2026-09-28): teacher prose renders in BOTH; the rest renders ONLY here", () => {
@@ -230,6 +230,6 @@ describe("tutor citations in session markdown", () => {
 	it("renders a learner citation as a readable quote, never the raw link", () => {
 		const link = serializeCitation({ version: 1, chatId: "c", messageId: "m", text: "x y", start: 0, end: 3, prefix: "", suffix: "", comment: "why" });
 		const md = messageMarkdown(user("u1", `see ${link}`), "u1");
-		assert.equal(md, "### Learner · u1\n\nsee \n\n> Tutor quote:\n> x y\n\nComment: why");
+		assert.equal(md, "### 学习者 · u1\n\nsee \n\n> Tutor quote:\n> x y\n\nComment: why");
 	});
 });

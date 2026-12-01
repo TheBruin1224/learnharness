@@ -160,6 +160,6 @@ export function paintStrokes(context: CanvasRenderingContext2D, width: number, h
 export function paintInk(canvas: HTMLCanvasElement, width: number, height: number, strokes: readonly Stroke[], color: string,
   origin: { x: number; y: number } = { x: 0, y: 0 }): void {
   const context = canvas.getContext("2d", { willReadFrequently: true });
-  if (!context) throw new Error("Could not create the drawing canvas.");
+  if (!context) throw new Error("无法创建绘图画布。");
   paintStrokes(context, width, height, visibleStrokes(strokes), color, origin);
 }

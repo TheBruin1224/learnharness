@@ -123,7 +123,7 @@ class WorkerRequestStream extends AssistantMessageEventStream {
 				content: [], timestamp: Date.now(), usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, totalTokens: 0,
 					cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } } }),
 			stopReason: aborted ? "aborted" : "error",
-			errorMessage: aborted ? "Worker model request cancelled" : error instanceof Error ? error.message : "Worker model request failed or ended without a terminal response",
+			errorMessage: aborted ? "后台模型请求已取消" : error instanceof Error ? error.message : "后台模型请求失败或未收到终止响应",
 		};
 		// Invocation is not proof of billing, but neither is a failed invocation
 		// proof of NO dispatch. Preserve native usage/identity whenever available.
@@ -206,7 +206,7 @@ class WorkerRequestStream extends AssistantMessageEventStream {
 	}
 	private async next(): Promise<IteratorResult<AssistantMessageEvent>> {
 		const signal = this.controller.signal;
-		const aborted = () => new DOMException("Worker model request cancelled", "AbortError");
+		const aborted = () => new DOMException("后台模型请求已取消", "AbortError");
 		if (signal.aborted) throw aborted();
 		let onAbort!: () => void;
 		const cancelled = new Promise<never>((_resolve, reject) => {

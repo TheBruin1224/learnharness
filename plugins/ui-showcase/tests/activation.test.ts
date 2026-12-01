@@ -31,7 +31,7 @@ test("activation explicitly registers gallery sidebar and teaching/practice-only
     await f.actions[0]!.run({ placement: "sidebar", surface: "sidebar" });
     assert.deepEqual(f.opened, ["gallery"]);
     const surface = f.actions[1]!;
-    for (const context of [{ placement: "sidebar", surface: "sidebar" }, { placement: "graph", surface: "graph" }, { placement: "top-bar", surface: "plugin-view", pluginId: "ui-showcase", viewId: "gallery" }] as const) assert.throws(() => surface.run(context), /native session top-bar context/);
+    for (const context of [{ placement: "sidebar", surface: "sidebar" }, { placement: "graph", surface: "graph" }, { placement: "top-bar", surface: "plugin-view", pluginId: "ui-showcase", viewId: "gallery" }] as const) assert.throws(() => surface.run(context), /原生会话的顶栏上下文/);
     assert.equal(fixture.records.length, 0, "Rejected contexts must not call openSurface");
     for (const kind of ["teaching", "practice"] as const) {
       const target = Object.freeze({}) as Extract<Parameters<PluginAction["run"]>[0], { surface: "session" }>["surfaceTarget"];
@@ -117,7 +117,7 @@ test("every required capability fails closed with no partial registrations or fa
   for (const missing of REQUIRED_UI_METHODS) {
     const ui = Object.fromEntries(REQUIRED_UI_METHODS.filter(method => method !== missing).map(method => [method, () => { throw new Error("No UI may mount during activation"); }])) as unknown as PluginUi;
     const f = registrationContext(ui);
-    assert.throws(() => activate(f.context), new RegExp(`Missing capabilities: ui\\.${missing}`));
+    assert.throws(() => activate(f.context), new RegExp(`缺失能力：ui\\.${missing}`));
     assert.deepEqual(f.views, []); assert.deepEqual(f.actions, []); assert.deepEqual(f.placements, []);
   }
 });
@@ -128,7 +128,7 @@ test("Tree and Badge are required current-feature capabilities, never optional f
   assert.ok(REQUIRED_UI_METHODS.includes("mountTree"));
   const ui = Object.fromEntries(REQUIRED_UI_METHODS.filter(method => method !== "mountTree").map(method => [method, () => {}])) as unknown as PluginUi;
   const f = registrationContext(ui);
-  assert.throws(() => activate(f.context), /Missing capabilities: ui\.mountTree.*No fallback UI/);
+  assert.throws(() => activate(f.context), /缺失能力：ui\.mountTree.*不提供回退 UI/);
   assert.deepEqual(f.views, []); assert.deepEqual(f.actions, []); assert.deepEqual(f.placements, []);
 });
 

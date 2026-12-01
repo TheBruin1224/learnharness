@@ -33,6 +33,7 @@ import {
 	MODEL_SLOTS,
 	ROLE_SLOT,
 	type AgentSettings,
+	type AdvanceMode,
 	type AppearanceSettings,
 	type BackgroundModelRole,
 	type DisclosureKind,
@@ -45,6 +46,7 @@ import {
 	type GraphSettings,
 	type ModelSlot,
 	type ModelSlotName,
+	type QuizFrequency,
 	type RoleModelOverride,
 	type UserSettings,
 } from "./settings.ts";
@@ -85,6 +87,12 @@ export interface EffectiveSettings {
 	agent: {
 		workerRequestConcurrency: number;
 		models: Record<BackgroundModelRole, EffectiveModelSpec | undefined>;
+		/** Teaching cadence (owner 2026-11-30): resolved like every knob —
+		 *  absent record key → the doctrine default ("auto" / "perStep").
+		 *  Teacher-only in effect; the enforcement seam is
+		 *  core/teaching-cadence.ts. */
+		advance: AdvanceMode;
+		quizFrequency: QuizFrequency;
 		/** Delta map as stored — consumers resolve absent key → enabled. */
 		tools: Record<string, boolean>;
 		/** Delta map as stored — absent key → override off. */
@@ -212,6 +220,11 @@ export function resolveSettings(record: UserSettings | null): EffectiveSettings 
 		agent: {
 			workerRequestConcurrency: agent.workerRequestConcurrency ?? FACTORY_SETTINGS.agent.workerRequestConcurrency,
 			models,
+			// Teaching cadence (owner 2026-11-30): doctrine defaults — the
+			// factory record deliberately pins nothing here (auto/perStep is
+			// simply the prompt doctrine as shipped).
+			advance: agent.advance ?? "auto",
+			quizFrequency: agent.quizFrequency ?? "perStep",
 			tools: agent.tools ?? {},
 			prompts: agent.prompts ?? {},
 			search: agent.search ?? {},

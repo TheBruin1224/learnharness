@@ -28,7 +28,7 @@ import type { SettingsStore } from "../core/ports.ts";
 import { writeFileAtomicSync } from "./atomic-write.ts";
 import { parseFileAccessSettings, type FileAccessSettingsResult } from "../core/file-access.ts";
 
-const FILE_ACCESS_ERROR = "File-access configuration cannot be read reliably. Learner-file access is blocked. Repair File access in Settings → Agent → Tools.";
+const FILE_ACCESS_ERROR = "无法可靠读取文件访问配置。学习者文件访问已被阻止。请在 设置 → 智能体 → 工具 中修复文件访问。";
 
 /** Separate strict view: the ordinary settings API keeps its historical
  * null/default behavior, but source access must distinguish absent prefs

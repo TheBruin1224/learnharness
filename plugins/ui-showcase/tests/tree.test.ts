@@ -5,7 +5,7 @@ import type { PluginTreeRow } from "learnharness-plugin-api";
 import { mountGallery } from "../src/gallery.ts";
 import { createFixture, type MountRecord } from "./fixture.ts";
 
-const defaults = { selectionEnabled: false, selectedOccurrenceKeys: [], expanded: { "example-folder": true, "another-folder": true }, draft: "Local draft", lastCallback: "none" };
+const defaults = { selectionEnabled: false, selectedOccurrenceKeys: [], expanded: { "example-folder": true, "another-folder": true }, draft: "本地草稿", lastCallback: "none" };
 function mounted() {
   const f = createFixture(); const dispose = mountGallery(f.root, f.context, f.controller.signal);
   return { ...f, dispose };
@@ -27,15 +27,15 @@ test("directory fixture mounts only the public tree with optional controls, comp
   const f = mounted();
   try {
     const tree = f.find("tree", "mountTree");
-    assert.equal(tree.props.label, "Directory example"); assert.equal(tree.props.header, "Name");
-    assert.deepEqual(tree.props.columns, [{ key: "kind", header: "Kind", width: 56 }, { key: "state", header: "State", width: 80 }]);
+    assert.equal(tree.props.label, "目录示例"); assert.equal(tree.props.header, "名称");
+    assert.deepEqual(tree.props.columns, [{ key: "kind", header: "类型", width: 56 }, { key: "state", header: "状态", width: 80 }]);
     assert.deepEqual(rows(tree).map(row => row.key), ["example-folder", "example-folder/shared-item", "example-folder/draft-note", "another-folder", "another-folder/shared-item"]);
-    assert.equal(rows(tree).filter(row => row.content === "Shared item").length, 2, "one logical fixture item has independent occurrences");
+    assert.equal(rows(tree).filter(row => row.content === "共享条目").length, 2, "one logical fixture item has independent occurrences");
     assert.ok(rows(tree).every(row => row.selection === undefined));
     assert.equal(typeof occurrence(tree, "example-folder/draft-note").content, "function");
-    assert.deepEqual(f.state("tree"), defaults); assert.equal(f.find("toggle-tree-selection").props.label, "Enable selection");
+    assert.deepEqual(f.state("tree"), defaults); assert.equal(f.find("toggle-tree-selection").props.label, "启用选择");
     assert.equal(tree.container.style.minWidth, "36rem"); assert.equal(tree.container.parentElement!.style.overflowX, "auto");
-    assert.equal(f.root.querySelector('input[aria-label="Directory draft"]')?.getAttribute("type"), "text");
+    assert.equal(f.root.querySelector('input[aria-label="目录草稿"]')?.getAttribute("type"), "text");
     assert.deepEqual(f.calls, []);
     const source = readFileSync(new URL("../src/tree.ts", import.meta.url), "utf8");
     assert.doesNotMatch(source, /addEventListener\(["'](?:keydown|keyup|keypress)|chain-navigation|tree-presentation|components\//, "row navigation and presentation are host-owned, not copied by the plugin");
@@ -47,7 +47,7 @@ test("selection callbacks are occurrence-local without parent cascade and surviv
   try {
     const tree = f.find("tree"); const factory = occurrence(tree, "example-folder/draft-note").content;
     await f.find("toggle-tree-selection").props.onClick();
-    assert.equal(f.state("tree").selectionEnabled, true); assert.equal(f.find("toggle-tree-selection").props.label, "Disable selection");
+    assert.equal(f.state("tree").selectionEnabled, true); assert.equal(f.find("toggle-tree-selection").props.label, "停用选择");
     assert.ok(rows(tree).every(row => row.selection?.checked === false));
     const first = occurrence(tree, "example-folder/shared-item").selection!;
     await first.onChange(true);
@@ -76,27 +76,27 @@ test("the stable rich factory retains the local draft through updates, while col
   const f = mounted();
   try {
     const tree = f.find("tree"); const factory = occurrence(tree, "example-folder/draft-note").content;
-    const input = f.root.querySelector<HTMLInputElement>('input[aria-label="Directory draft"]')!;
+    const input = f.root.querySelector<HTMLInputElement>('input[aria-label="目录草稿"]')!;
     const firstMount = tree.treeContents[0]!;
     edit(input, "  retained local draft  ");
     assert.equal(f.state("tree").draft, "  retained local draft  "); assert.equal(f.state("tree").lastCallback, "draft.onInput");
     await f.find("toggle-tree-selection").props.onClick();
     await occurrence(tree, "another-folder").disclosure!.onChange(false);
-    assert.equal(f.root.querySelector('input[aria-label="Directory draft"]'), input);
+    assert.equal(f.root.querySelector('input[aria-label="目录草稿"]'), input);
     assert.equal(occurrence(tree, "example-folder/draft-note").content, factory);
     assert.equal(tree.treeContents.length, 1); assert.equal(firstMount.signal.aborted, false);
     await occurrence(tree, "example-folder").disclosure!.onChange(false);
-    assert.equal(f.root.querySelector('input[aria-label="Directory draft"]'), null);
+    assert.equal(f.root.querySelector('input[aria-label="目录草稿"]'), null);
     assert.equal(firstMount.signal.aborted, true); assert.equal(firstMount.disposed, 1);
     assert.equal(f.state("tree").draft, "  retained local draft  ");
     assert.deepEqual(f.state("tree").expanded, { "example-folder": false, "another-folder": false });
     edit(input, "obsolete detached edit"); assert.equal(f.state("tree").draft, "  retained local draft  ", "unmounted content removes its listener");
     await occurrence(tree, "example-folder").disclosure!.onChange(true);
-    const restored = f.root.querySelector<HTMLInputElement>('input[aria-label="Directory draft"]')!;
+    const restored = f.root.querySelector<HTMLInputElement>('input[aria-label="目录草稿"]')!;
     assert.notEqual(restored, input); assert.equal(restored.value, "  retained local draft  ");
     assert.equal(tree.treeContents.length, 2); assert.equal(tree.treeContents[1]!.signal.aborted, false);
     assert.equal(occurrence(tree, "example-folder/draft-note").content, factory);
-    assert.equal(tree.props.rows[0].cells.state, "Expanded");
+    assert.equal(tree.props.rows[0].cells.state, "已展开");
     assert.deepEqual(f.calls, []);
   } finally { f.restore(); }
 });
@@ -106,7 +106,7 @@ test("family Reset restores only tree defaults and fences old callbacks and rich
   try {
     const old = f.find("tree"), composer = f.find("composer");
     await composer.props.onChange("unrelated composer draft");
-    const oldInput = f.root.querySelector<HTMLInputElement>('input[aria-label="Directory draft"]')!; edit(oldInput, "temporary tree draft");
+    const oldInput = f.root.querySelector<HTMLInputElement>('input[aria-label="目录草稿"]')!; edit(oldInput, "temporary tree draft");
     await f.find("toggle-tree-selection").props.onClick();
     const select = occurrence(old, "another-folder/shared-item").selection!.onChange;
     await select(true);
@@ -117,7 +117,7 @@ test("family Reset restores only tree defaults and fences old callbacks and rich
     await f.find("reset-tree").props.onClick();
     const current = f.find("tree"); assert.notEqual(current, old);
     assert.equal(old.signal.aborted, true); assert.equal(old.disposed, 1); assert.ok(old.treeContents.every(content => content.disposed === 1 && content.signal.aborted));
-    assert.deepEqual(f.state("tree"), defaults); assert.equal(f.root.querySelector<HTMLInputElement>('input[aria-label="Directory draft"]')!.value, "Local draft");
+    assert.deepEqual(f.state("tree"), defaults); assert.equal(f.root.querySelector<HTMLInputElement>('input[aria-label="目录草稿"]')!.value, "本地草稿");
     assert.equal(f.find("composer"), composer); assert.equal(f.state("composer").draft, "unrelated composer draft");
     await select(false); await disclosure(true); await toggle(); edit(oldInput, "obsolete edit");
     assert.deepEqual(f.state("tree"), defaults);
@@ -135,7 +135,7 @@ test("view abort disposes current tree content once and ignores every held local
     const select = occurrence(tree, "example-folder").selection!.onChange;
     const disclosure = occurrence(tree, "example-folder").disclosure!.onChange;
     const toggle = f.find("toggle-tree-selection").props.onClick;
-    const input = f.root.querySelector<HTMLInputElement>('input[aria-label="Directory draft"]')!;
+    const input = f.root.querySelector<HTMLInputElement>('input[aria-label="目录草稿"]')!;
     const readout = f.root.querySelector('[data-state="tree"]')!; const before = readout.textContent;
     f.controller.abort(); f.dispose();
     assert.equal(tree.disposed, 1); assert.ok(tree.treeContents.every(content => content.disposed === 1 && content.signal.aborted));

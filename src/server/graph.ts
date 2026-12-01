@@ -109,7 +109,7 @@ export function deleteGraphNode(nodeId: string): NodeDeleteOutcome {
 			ok: false,
 			status: 409,
 			code: "extraction_running",
-			error: "An extraction is running — try again when it finishes",
+			error: "提取任务正在进行——等它结束后再试",
 		};
 	}
 	// THE SYNC BLOCK — no awaits below (the doc above): the gate and the

@@ -8,15 +8,15 @@ import { capturePreparedBackgroundPayload } from "./background-capture.ts";
 
 const USAGE = "https://chatgpt.com/settings/usage";
 export function chatGPTStreamError(message: string): string {
-	if (/subscription_sharing_usage_limit_exceeded|quota|429/.test(message)) return `ChatGPT plan usage limit reached. Manage usage at ${USAGE}. No API-key fallback was used.`;
-	if (/scope|authorization_context|permission/.test(message)) return "ChatGPT plan permission is missing. Reconnect in Providers and authorize plan use. No API-key fallback was used.";
-	if (/expired|invalid_grant|401|invalid_user/.test(message)) return "Your ChatGPT session expired. Reconnect in Providers. No API-key fallback was used.";
-	if (/background|Background/.test(message)) return "ChatGPT background use is off in this app. Enable Allow background use for all ChatGPT accounts in Providers to run this work. No API-key fallback was used.";
-	if (/eligible|403/.test(message)) return "This ChatGPT account or workspace does not permit this request. Check ChatGPT settings; reconnecting may not change eligibility.";
-	if (/cancel|abort|closed|disconnect/i.test(message)) return "ChatGPT request cancelled or connection closed. No API-key fallback was used.";
-	if (/catalog|model/.test(message)) return "The selected model is unavailable for this ChatGPT account. Refresh Providers and explicitly choose an available model. No API-key fallback was used.";
-	if (/incomplete|terminal|interrupted|stop reason/.test(message)) return "ChatGPT returned an incomplete response. Retry when ready; no API-key fallback was used.";
-	return "ChatGPT request failed. Check your connection and ChatGPT usage, then retry. No API-key fallback was used.";
+	if (/subscription_sharing_usage_limit_exceeded|quota|429/.test(message)) return `ChatGPT 套餐用量已达上限。请在 ${USAGE} 管理用量。未回退使用 API 密钥。`;
+	if (/scope|authorization_context|permission/.test(message)) return "缺少 ChatGPT 套餐权限。请在“提供商”中重新连接并授权套餐使用。未回退使用 API 密钥。";
+	if (/expired|invalid_grant|401|invalid_user/.test(message)) return "你的 ChatGPT 会话已过期。请在“提供商”中重新连接。未回退使用 API 密钥。";
+	if (/background|Background/.test(message)) return "本应用已关闭 ChatGPT 后台使用。请在“提供商”中为所有 ChatGPT 账户开启“允许后台使用”后再运行此工作。未回退使用 API 密钥。";
+	if (/eligible|403/.test(message)) return "该 ChatGPT 账户或工作区不允许此请求。请检查 ChatGPT 设置；重新连接未必能改变资格。";
+	if (/cancel|abort|closed|disconnect/i.test(message)) return "ChatGPT 请求已取消或连接已关闭。未回退使用 API 密钥。";
+	if (/catalog|model/.test(message)) return "所选模型在此 ChatGPT 账户上不可用。请刷新“提供商”并明确选择一个可用模型。未回退使用 API 密钥。";
+	if (/incomplete|terminal|interrupted|stop reason/.test(message)) return "ChatGPT 返回了不完整的响应。准备好后请重试；未回退使用 API 密钥。";
+	return "ChatGPT 请求失败。请检查网络连接与 ChatGPT 用量后重试。未回退使用 API 密钥。";
 }
 
 /** Restrict the body at the final payload seam, even if caller samplingParams add fields. */
@@ -92,7 +92,7 @@ export function chatGPTStream(background: () => boolean, lifecycle?: ChatGPTDisp
 					onProviderStreamEvent: async (raw, model) => {
 						const event = raw as { type?: string; code?: string; error?: { code?: string }; response?: { error?: { code?: string }; status?: string } };
 						if (event.type === "response.completed" && event.response?.status === "completed" && !event.response?.error) completed = true;
-						if (["response.incomplete", "response.failed", "error"].includes(event.type ?? "") || event.response?.error) failure = event.code || event.error?.code || event.response?.error?.code || "incomplete terminal response";
+						if (["response.incomplete", "response.failed", "error"].includes(event.type ?? "") || event.response?.error) failure = event.code || event.error?.code || event.response?.error?.code || "未收到完整的终止响应";
 						await options?.onProviderStreamEvent?.(raw, model);
 					},
 				});
@@ -101,11 +101,11 @@ export function chatGPTStream(background: () => boolean, lifecycle?: ChatGPTDisp
 					// Copy the message, not its tool/reasoning blocks: IDs/signatures remain byte-for-byte intact.
 					partial = { ...message, provider: "chatgpt" };
 					if (event.type === "done") {
-						if (!completed || failure) throw new Error(failure || "missing terminal response.completed");
+						if (!completed || failure) throw new Error(failure || "未收到终止响应");
 						terminal = true;
 						output.push({ ...event, message: partial });
 					} else if (event.type === "error") {
-						throw new Error(failure || event.error.errorMessage || "ChatGPT stream error");
+						throw new Error(failure || event.error.errorMessage || "ChatGPT 流发生错误。");
 					} else output.push({ ...event, partial });
 				}
 			} catch (err) {

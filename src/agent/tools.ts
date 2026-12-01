@@ -13,6 +13,15 @@ import {
 	quizInputProblems,
 } from "../core/question-core.ts";
 import { filterEnabledTools, type EnabledTools } from "../core/pending.ts";
+import type { AdvanceMode, QuizFrequency } from "../core/settings.ts";
+import {
+	chapterEndProblem,
+	FINISH_CHAPTER_TOOL,
+	manualAdvanceProblem,
+	ONE_POSE_PER_TURN_LINE,
+	quizMeArmed,
+	scanTeachingCadence,
+} from "../core/teaching-cadence.ts";
 import type { JobRecord } from "../core/contracts.ts";
 import type { JobStore } from "../core/ports.ts";
 import { jobTools, type DemoInput, type PdfInput, type ResearchInput, type VisualInput } from "./tools/jobs.ts";
@@ -216,9 +225,12 @@ export const probeQuizTool: AgentTool<typeof probeQuizInputSchema> = {
 };
 
 /** The teacher's free-recall variant (nodeId-validated, same seam as the
- *  teach quiz — phases/plan recognize BOTH tool names). */
+ *  teach quiz — phases/plan recognize BOTH tool names). Carries the same
+ *  onDemand pose latch as the quiz (one successful pose per click). */
 export function teachExplainToolFor(
 	ctx: Pick<PlanToolContext, "chatId" | "chatStore">,
+	cadence?: TeachingCadenceSettings,
+	turn?: TeachTurnState,
 ): AgentTool<typeof explainInputObject> {
 	return {
 		name: "explain",
@@ -228,10 +240,12 @@ export function teachExplainToolFor(
 		prepareArguments: prepareQuestionArguments,
 		executionMode: "sequential",
 		execute: async (_toolCallId, input) => {
-			const problems = [...explainInputProblems(input)];
+			if (turn?.poseSpent()) return invalidInputResult("explain", [ONE_POSE_PER_TURN_LINE]);
+			const problems = [...explainInputProblems(input), ...cadenceProblems(ctx, cadence, input.nodeId, turn)];
 			const nodeIdProblemText = nodeIdProblem(ctx, input.nodeId);
 			if (nodeIdProblemText) problems.push(nodeIdProblemText);
 			if (problems.length > 0) return invalidInputResult("explain", problems);
+			turn?.spendPose();
 			return questionResult();
 		},
 	};
@@ -364,14 +378,125 @@ function nodeIdProblem(ctx: Pick<PlanToolContext, "chatId" | "chatStore">, nodeI
 	return null;
 }
 
+/** The resolved teaching cadence (owner 2026-11-30): what the settings
+ *  seam hands the factories. Absent (bare agents, old tests) = the
+ *  doctrine default — auto advance, per-step checks, nothing enforced. */
+export interface TeachingCadenceSettings {
+	advance: AdvanceMode;
+	quizFrequency: QuizFrequency;
+}
+
+/** Per-request cadence state (review round 2026-12-01): the two facts a
+ *  turn's own calls produce BEFORE persistence lands at turn end — the
+ *  successful finish_chapter events (the chapter-end unlock must be
+ *  visible to the SAME turn's check) and the onDemand pose latch (one
+ *  successful pose per Quiz-me click, native and plugin questions alike).
+ *  Question tools execute sequentially (executionMode), so the latch has
+ *  no race; the object dies with the request and the record's persisted
+ *  calls take over as the next request's truth. */
+export interface TeachTurnState {
+	/** The nodeIds successfully finish_chapter'd this request. */
+	finishedNow(): ReadonlySet<string>;
+	/** Record a successful finish_chapter (finishChapterToolFor). */
+	markFinished(nodeId: string): void;
+	/** The one-pose latch: ONE successful pose has landed this request.
+	 *  Engages under onDemand and chapterEnd only (their own one-check
+	 *  laws); perStep stays latched-never. */
+	poseSpent(): boolean;
+	/** Spend the latch (called at a successful pose, before its result). */
+	spendPose(): void;
+}
+
+export function createTeachTurnState(cadence?: TeachingCadenceSettings): TeachTurnState {
+	// The latch engages only where "one check" is the cadence's own law:
+	// onDemand (one per Quiz-me click) and chapterEnd (one per chapter —
+	// and at most one chapter finishes per turn). perStep keeps the doctrine
+	// shape, latched never.
+	const latched = cadence?.quizFrequency === "onDemand" || cadence?.quizFrequency === "chapterEnd";
+	const finished = new Set<string>();
+	let spent = false;
+	return {
+		finishedNow: () => finished,
+		markFinished: (nodeId) => {
+			finished.add(nodeId);
+		},
+		poseSpent: () => latched && spent,
+		spendPose: () => {
+			if (latched) spent = true;
+		},
+	};
+}
+
+/** The plugin teach questions' cadence seam (review round 2026-12-01): the
+ *  SAME constraints the native teach tools enforce, threaded into
+ *  PluginQuestionLedger so every teaching question type — native quiz /
+ *  explain or a plugin teach variant — shares one rule set and ONE pose
+ *  latch per request. Built once per request in createTeacherAgent. */
+export interface PluginTeachCadence {
+	/** False on an unarmed onDemand turn: teach variants are not
+	 *  registered at all — plugin parity with the native registry gate. */
+	armed: boolean;
+	/** The cadence problems for a teach question's nodeId (manual chapter +
+	 *  chapter-end event rules), read live like the native tools'. */
+	problemsFor: (nodeId: string) => string[];
+	/** The shared per-request pose latch + same-turn finish events. */
+	turn: TeachTurnState;
+}
+
+/** The cadence checks every teach question tool (native AND plugin) chains
+ *  after the nodeId contract. Reads the LIVE record, so the chapter and
+ *  counts are the turn-start truth; `turn` adds this request's own already-
+ *  executed calls — the same-turn finish_chapter unlock — so a chapter-end
+ *  check fired in the SAME turn as its finish event passes on the first
+ *  try. Exported: createTeacherAgent composes it into PluginTeachCadence. */
+export function cadenceProblems(
+	ctx: Pick<PlanToolContext, "chatId" | "chatStore">,
+	cadence: TeachingCadenceSettings | undefined,
+	nodeId: string,
+	turn?: TeachTurnState,
+): string[] {
+	if (!cadence) return [];
+	const record = ctx.chatStore.getChat(ctx.chatId);
+	const scan = scanTeachingCadence(record?.tree, record?.messages ?? []);
+	const problems: string[] = [];
+	if (cadence.advance === "manual") {
+		const text = manualAdvanceProblem(scan, nodeId);
+		if (text) problems.push(text);
+	}
+	if (cadence.quizFrequency === "chapterEnd") {
+		const text = chapterEndProblem(scan, nodeId, turn?.finishedNow());
+		if (text) problems.push(text);
+	}
+	return problems;
+}
+
+/** The onDemand registry gate, ONE truth for native and plugin alike: the
+ *  turn carries quizzing tools only while an unconsumed Quiz-me marker
+ *  postdates the last SUCCESSFUL pose (failures keep the click armed). */
+export function teacherCadenceArmed(
+	ctx: Pick<PlanToolContext, "chatId" | "chatStore">,
+	cadence: TeachingCadenceSettings | undefined,
+): boolean {
+	if (cadence?.quizFrequency !== "onDemand") return true;
+	const record = ctx.chatStore.getChat(ctx.chatId);
+	return quizMeArmed(scanTeachingCadence(record?.tree, record?.messages ?? []));
+}
+
 /** Build the teach-side quiz tool for one request (exported for tests): the authoring contract
  *  + the per-session plan-nodeId validation (both run in execute — the
  *  grading contract is untouched). Reads the LIVE chat record, so rewrites
  *  mid-turn are honored, and with no tree yet every nodeId is rejected.
  *  nodeId is REQUIRED (owner ruling 2026-09-26): the untagged ad-hoc quiz is
  *  gone — off-map checks route through ask_user_question, and the teach
- *  seam (first tagged quiz) is structurally guaranteed. */
-export function teachQuizToolFor(ctx: Pick<PlanToolContext, "chatId" | "chatStore">): AgentTool<typeof quizInputObject> {
+ *  seam (first tagged quiz) is structurally guaranteed.
+ *  `turn` carries the onDemand pose latch: the FIRST successful pose in an
+ *  armed request spends it; the second bounces (review round 2026-12-01) —
+ *  the native half of the constraint the plugin teach questions share. */
+export function teachQuizToolFor(
+	ctx: Pick<PlanToolContext, "chatId" | "chatStore">,
+	cadence?: TeachingCadenceSettings,
+	turn?: TeachTurnState,
+): AgentTool<typeof quizInputObject> {
 	return {
 		name: "quiz",
 		label: "quiz",
@@ -380,11 +505,70 @@ export function teachQuizToolFor(ctx: Pick<PlanToolContext, "chatId" | "chatStor
 		prepareArguments: prepareQuestionArguments,
 		executionMode: "sequential",
 		execute: async (_toolCallId, input) => {
-			const problems = [...quizInputProblems(input)];
+			if (turn?.poseSpent()) return invalidInputResult("quiz", [ONE_POSE_PER_TURN_LINE]);
+			const problems = [...quizInputProblems(input), ...cadenceProblems(ctx, cadence, input.nodeId, turn)];
 			const nodeIdProblemText = nodeIdProblem(ctx, input.nodeId);
 			if (nodeIdProblemText) problems.push(nodeIdProblemText);
 			if (problems.length > 0) return invalidInputResult("quiz", problems);
+			turn?.spendPose();
 			return questionResult();
+		},
+	};
+}
+
+/** finish_chapter (review round 2026-12-01): the EXPLICIT chapter-end event
+ *  under chapterEnd cadence — the teacher's declaration that a plan node's
+ *  steps are taught, which unlocks the node's single end-of-chapter check
+ *  IN THE SAME TURN (the turn state carries the event past the still-
+ *  unpersisted record). Server-side refusal discipline: a wrong nodeId, an
+ *  out-of-chapter finish under manual advance, or a repeat finish returns
+ *  invalidInputResult — an isError result never counts as an event. */
+const finishChapterInputSchema = Type.Object({
+	nodeId: Type.String({
+		description: "The plan node whose steps are fully taught — copy the id exactly from your plan_init.",
+	}),
+});
+
+export function finishChapterToolFor(
+	ctx: Pick<PlanToolContext, "chatId" | "chatStore">,
+	cadence?: TeachingCadenceSettings,
+	turn?: TeachTurnState,
+): AgentTool<typeof finishChapterInputSchema> {
+	return {
+		name: FINISH_CHAPTER_TOOL,
+		label: FINISH_CHAPTER_TOOL,
+		description:
+			"Declare one plan node's teaching COMPLETE — the explicit chapter-end event. Call it exactly once per " +
+			"node, when the node's steps are all taught; under chapter-end quizzing it unlocks that node's single " +
+			"end-of-chapter check in the same turn. It is not a question and does not end the turn.",
+		parameters: finishChapterInputSchema,
+		executionMode: "sequential",
+		execute: async (_toolCallId, input) => {
+			const record = ctx.chatStore.getChat(ctx.chatId);
+			const scan = scanTeachingCadence(record?.tree, record?.messages ?? []);
+			const problems: string[] = [];
+			const nodeIdProblemText = nodeIdProblem(ctx, input.nodeId);
+			if (nodeIdProblemText) problems.push(nodeIdProblemText);
+			if (cadence?.advance === "manual") {
+				const text = manualAdvanceProblem(scan, input.nodeId);
+				if (text) problems.push(text);
+			}
+			// Once per node — the persisted scan plus this request's own calls
+			// (a same-turn double finish is caught by the turn state).
+			if (scan.finishedChapters.has(input.nodeId) || turn?.finishedNow().has(input.nodeId)) {
+				problems.push(`Node "${input.nodeId}" is already declared finished — finish_chapter fires exactly once per node.`);
+			}
+			if (problems.length > 0) return invalidInputResult(FINISH_CHAPTER_TOOL, problems);
+			turn?.markFinished(input.nodeId);
+			return {
+				content: [
+					{
+						type: "text",
+						text: `Chapter "${input.nodeId}" declared finished — its end-of-chapter check is unlocked.`,
+					},
+				],
+				details: { ok: true },
+			};
 		},
 	};
 }
@@ -433,19 +617,40 @@ function withoutMechanics(enabled?: EnabledTools): EnabledTools | undefined {
 export function createTeacherTools(
 	ctx: TeacherToolContext,
 	enabled?: EnabledTools,
+	cadence?: TeachingCadenceSettings,
+	turn?: TeachTurnState,
 ): Record<string, AgentTool<any>> {
 	// Quizzing mechanics (owner 2026-09-27): free-recall swaps the teach
 	// quiz for the teach explain — one quizzing tool at a time, whichever
 	// the settings arm. ask stays always-on.
 	const mechanics = quizMechanics(enabled);
+	// The per-request turn state: the pose latch + the same-turn finish
+	// events (review 2026-12-01). createTeacherAgent passes the ONE state
+	// shared with the plugin teach questions; a bare call self-creates.
+	const turnState = turn ?? createTeachTurnState(cadence);
+	// On-demand quizzing (owner 2026-11-30): the REGISTRY gate — the
+	// quizzing tools exist only on ARMED turns (an unconsumed Quiz-me
+	// marker postdates the last SUCCESSFUL pose; failures keep it armed).
+	// Unarmed turns carry no quiz and no explain, so the constraint is
+	// structural: the model cannot pose a check it has no tool for. ask
+	// stays always-on; the prober's assessment never passes through here.
+	const armed = teacherCadenceArmed(ctx, cadence);
 	// Same widening as the prober's (see above) — the conditional spread of
 	// two differently-typed literals collapses into an unusable union type.
-	const quizzing: Record<string, AgentTool<any>> =
-		mechanics === "free" ? { explain: teachExplainToolFor(ctx) } : { quiz: teachQuizToolFor(ctx) };
+	const quizzing: Record<string, AgentTool<any>> = !armed
+		? {}
+		: mechanics === "free"
+			? { explain: teachExplainToolFor(ctx, cadence, turnState) }
+			: { quiz: teachQuizToolFor(ctx, cadence, turnState) };
+	// The chapter-end event tool rides the registry only under chapterEnd
+	// cadence — absent settings keep the registry byte-identical.
+	const finisher: Record<string, AgentTool<any>> =
+		cadence?.quizFrequency === "chapterEnd" ? { [FINISH_CHAPTER_TOOL]: finishChapterToolFor(ctx, cadence, turnState) } : {};
 	// healToolRecord — same standard as the prober's registry (above).
 	return healToolRecord(
 		filterEnabledTools(
 			{
+			...finisher,
 			...quizzing,
 			ask_user_question: askUserQuestionTool,
 			// The learner-filesystem set is always-on (user-decided 2026-09,

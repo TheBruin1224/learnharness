@@ -102,8 +102,8 @@ it("the cheat sheet lists Toggle all Why on its key and an unbound core action a
 	await f.key(document.body, "?", { code: "Slash" });
 	const keyFor = (label: string) => [...document.querySelectorAll("[data-testid='cheat-sheet'] div")]
 		.find(row => row.firstElementChild?.textContent === label)?.querySelector("kbd")?.textContent;
-	assert.equal(keyFor("Toggle all Why"), formatBinding("mod+y"));
-	assert.equal(keyFor("Toggle all agent thinking"), "Unbound");
+	assert.equal(keyFor("开关全部原因"), formatBinding("mod+y"));
+	assert.equal(keyFor("开关全部智能体思考"), "未绑定");
 });
 
 it("Shift+Tab resolves a portaled plugin origin, while rebinding still receives and claims prevented Tab", async () => {

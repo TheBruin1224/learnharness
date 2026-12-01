@@ -48,6 +48,7 @@ import {
 	pluginQuestionCallsOf,
 	pendingProblemDismissalOf,
 } from "./native-messages.ts";
+import { newAdvanceChapterMessage, newQuizMeMessage } from "./teaching-cadence.ts";
 import { QUESTION_TOOLS, toolQuestionKind } from "./pending.ts";
 import { isPluginQuestionJson, type JsonValue, type PluginQuestionOccurrence } from "./plugin-questions.ts";
 import { preparePluginProblemSubmissionImages, type PluginProblemSubmissionImages } from "./plugin-submissions.ts";
@@ -76,7 +77,17 @@ export type ChatInput =
 	 *  explicit go-ahead during the between-problems pause — the Next
 	 *  chip or Enter on an empty composer. Practice sessions only, and
 	 *  only with nothing active (mid-problem input rides the dock). */
-	| { type: "next" };
+	| { type: "next" }
+	/** The Next-chapter click (teaching cadence, owner 2026-11-30):
+	 *  manual advance mode's release — a canonical user message that
+	 *  unconsumes the chapter lock (teaching-cadence.ts). Teaching
+	 *  sessions only; in auto mode the button is absent and a typed
+	 *  equivalent is just a text message. */
+	| { type: "advance-chapter" }
+	/** The Quiz-me click (teaching cadence, owner 2026-11-30): on-demand
+	 *  quizzing's arm — a canonical user message that arms the next
+	 *  turn's quizzing tools. Teaching sessions only. */
+	| { type: "quiz-me" };
 
 /** A wake-pipeline steer delivery — same turn composition, server-origin.
  *  Wave C (2026-09-26): the idle wake carries EVERY queued marker as its
@@ -159,7 +170,7 @@ export function parseUserSteerInput(input: unknown): UserSteerInput {
  *  practice variant — the ACTIVE problem). */
 export function dismissAppends(record: { messages: LhMessage[] }, input: DismissInput): LhMessage[] {
 	assertPluginQuestionInputAllowed(record.messages, input);
-	if (input.type === "dismiss-plugin-question") throw new ChatInputError("Plugin question dismissal requires canonical server validation");
+	if (input.type === "dismiss-plugin-question") throw new ChatInputError("插件问题的忽略必须经服务器的规范校验");
 	if (input.type === "dismiss-problem") {
 		const active = activeProblemOf(record.messages);
 		if (!active || active.toolCallId !== input.problemCallId) {
@@ -187,14 +198,14 @@ export function assertPluginQuestionInputAllowed(messages: readonly LhMessage[],
 	const type = input && typeof input === "object" ? (input as { type?: unknown }).type : undefined;
 	if (type === "plugin-question-answer" || type === "dismiss-plugin-question") return;
 	if (pluginQuestionCallsOf(messages).some(call => call.status === "answerable" || call.status === "unreadable")) {
-		throw new ChatInputError("Answer or dismiss the pending plugin question first");
+		throw new ChatInputError("请先回答或忽略待答的插件问题");
 	}
 }
 
 function parsePluginQuestionOccurrence(value: unknown): PluginQuestionOccurrence {
-	if (!value || typeof value !== "object") throw new ChatInputError("Plugin question input requires an exact occurrence");
+	if (!value || typeof value !== "object") throw new ChatInputError("插件问题的输入必须包含确切的出处");
 	const o = value as Record<string, unknown>;
-	if (typeof o.messageId !== "string" || !o.messageId || typeof o.toolCallId !== "string" || !o.toolCallId || typeof o.toolName !== "string" || !o.toolName || typeof o.contentIndex !== "number" || !Number.isSafeInteger(o.contentIndex) || o.contentIndex < 0) throw new ChatInputError("Plugin question input requires an exact occurrence");
+	if (typeof o.messageId !== "string" || !o.messageId || typeof o.toolCallId !== "string" || !o.toolCallId || typeof o.toolName !== "string" || !o.toolName || typeof o.contentIndex !== "number" || !Number.isSafeInteger(o.contentIndex) || o.contentIndex < 0) throw new ChatInputError("插件问题的输入必须包含确切的出处");
 	return { messageId: o.messageId, contentIndex: o.contentIndex, toolCallId: o.toolCallId, toolName: o.toolName };
 }
 
@@ -203,14 +214,14 @@ function parseImages(value: unknown): ImageContent[] | undefined {
 	try {
 		const images = validatePluginSubmissionImageArray(value);
 		return images.length ? images : undefined;
-	} catch (error) { throw new ChatInputError(error instanceof Error ? error.message : "Invalid submission images"); }
+	} catch (error) { throw new ChatInputError(error instanceof Error ? error.message : "提交的图片无效"); }
 }
 function parseImageChannels(value: unknown): PluginSubmissionImages | undefined {
 	if (value === undefined) return undefined;
 	try {
 		const images = validatePluginSubmissionImages(value);
 		return Object.keys(images).length ? images : undefined;
-	} catch (error) { throw new ChatInputError(error instanceof Error ? error.message : "Invalid submission image channels"); }
+	} catch (error) { throw new ChatInputError(error instanceof Error ? error.message : "提交的图片通道无效"); }
 }
 function parseOptionalOccurrence(value: unknown, images: unknown): PluginSubmissionOccurrence | undefined {
 	if (value !== undefined) return parsePluginQuestionOccurrence(value);
@@ -226,16 +237,16 @@ export function parseChatInput(input: unknown): ChatInput {
 		case "plugin-problem-submission": {
 			if (typeof i.problemId !== "string" || !i.problemId) throw new ChatInputError("plugin-problem-submission requires problemId");
 			if (!isPluginQuestionJson(i.submission)) throw new ChatInputError("plugin-problem-submission requires finite JSON submission");
-			if (i.thinking !== undefined && typeof i.thinking !== "string") throw new ChatInputError("Problem thinking must be text");
+			if (i.thinking !== undefined && typeof i.thinking !== "string") throw new ChatInputError("题目思考内容必须是文本");
 			let images;
 			try { images = i.images === undefined ? undefined : preparePluginProblemSubmissionImages(i.images); }
-			catch { throw new ChatInputError("Invalid problem submission images"); }
+			catch { throw new ChatInputError("题目提交的图片无效"); }
 			return { type: "plugin-problem-submission", problemId: i.problemId, occurrence: parsePluginQuestionOccurrence(i.occurrence), submission: i.submission, ...(i.thinking !== undefined ? { thinking: i.thinking as string } : {}), ...(images ? { images } : {}) };
 		}
 		case "plugin-question-answer": {
 			if (typeof i.questionId !== "string" || !i.questionId) throw new ChatInputError("plugin-question-answer requires questionId");
 			if (!isPluginQuestionJson(i.answer)) throw new ChatInputError("plugin-question-answer requires finite JSON answer");
-			if ((i.thinking !== undefined && typeof i.thinking !== "string") || (i.readingThinking !== undefined && typeof i.readingThinking !== "string")) throw new ChatInputError("Plugin question thinking must be text");
+			if ((i.thinking !== undefined && typeof i.thinking !== "string") || (i.readingThinking !== undefined && typeof i.readingThinking !== "string")) throw new ChatInputError("插件问题思考内容必须是文本");
 			const images = parseImageChannels(i.images);
 			return { type: "plugin-question-answer", questionId: i.questionId, occurrence: parsePluginQuestionOccurrence(i.occurrence), answer: i.answer, ...(i.thinking !== undefined ? { thinking: i.thinking as string } : {}), ...(i.readingThinking !== undefined ? { readingThinking: i.readingThinking as string } : {}), ...(images ? { images } : {}) };
 		}
@@ -282,6 +293,10 @@ export function parseChatInput(input: unknown): ChatInput {
 		}
 		case "next":
 			return { type: "next" };
+		case "advance-chapter":
+			return { type: "advance-chapter" };
+		case "quiz-me":
+			return { type: "quiz-me" };
 		default:
 			throw new ChatInputError(`unknown input type: ${String(i.type)}`);
 	}
@@ -304,9 +319,9 @@ export function inputAppends(
 	assertNativeSubmissionTarget(record.messages, input);
 	switch (input.type) {
 		case "plugin-problem-submission":
-			throw new ChatInputError("Plugin problem submissions require canonical server validation");
+			throw new ChatInputError("插件题目的提交必须经服务器的规范校验");
 		case "plugin-question-answer":
-			throw new ChatInputError("Plugin question answers require canonical server validation");
+			throw new ChatInputError("插件问题的回答必须经服务器的规范校验");
 		case "text":
 			return [...dismissalConclusion(record), newUserMessage(input.text, input.images)];
 		case "answer": {
@@ -329,7 +344,7 @@ export function inputAppends(
 			if (!active || active.toolCallId !== input.problemCallId) {
 				throw new ChatInputError("thinking input targets no active problem");
 			}
-			if (active.pluginProblem) throw new ChatInputError("This problem requires its registered submission editor");
+			if (active.pluginProblem) throw new ChatInputError("该题目必须使用其注册的提交编辑器");
 			return [...dismissalConclusion(record), newThinkingMessage(input.problemCallId, input.text, input.images)];
 		}
 		case "next": {
@@ -344,6 +359,23 @@ export function inputAppends(
 				throw new ChatInputError("next input requires no active problem");
 			}
 			return [...dismissalConclusion(record), newNextMessage()];
+		}
+		case "advance-chapter": {
+			// Teaching cadence (owner 2026-11-30): the click is a plain
+			// canonical user message — the model reads it as the learner's
+			// own words, the cadence scan reads it as the lock's release.
+			// Practice has no chapters; a pending question keeps owning the
+			// interaction through the shared turn gate.
+			if (record.kind === "practice") {
+				throw new ChatInputError("advance-chapter input is a teaching-session affordance");
+			}
+			return [...dismissalConclusion(record), newAdvanceChapterMessage()];
+		}
+		case "quiz-me": {
+			if (record.kind === "practice") {
+				throw new ChatInputError("quiz-me input is a teaching-session affordance");
+			}
+			return [...dismissalConclusion(record), newQuizMeMessage()];
 		}
 	}
 }
@@ -370,7 +402,7 @@ export function assertNativeSubmissionTarget(messages: readonly LhMessage[], inp
 		if (active?.toolCallId === input.problemCallId) occurrence = active;
 	}
 	if (!occurrence || occurrence.messageId !== input.occurrence.messageId || occurrence.contentIndex !== input.occurrence.contentIndex || occurrence.toolCallId !== input.occurrence.toolCallId || occurrence.toolName !== input.occurrence.toolName) {
-		throw new ChatInputError("Submission target is no longer active. Refresh the session.");
+		throw new ChatInputError("提交目标已失效。请刷新会话。");
 	}
 }
 
@@ -384,8 +416,8 @@ export function questionRecoveryAppends(
 	assertPluginQuestionInputAllowed(messages, input);
 	const calls = questionCallsOf(messages);
 	const target = calls.find(call => call.messageId === input.messageId && call.contentIndex === input.contentIndex && call.toolCallId === input.toolCallId);
-	if (!target || target.status !== "malformed") throw new ChatInputError("This malformed question is no longer available to retry. Refresh the session.");
-	if (calls.some(call => call.status === "answerable")) throw new ChatInputError("Answer or discard the remaining question before retrying this one.");
+	if (!target || target.status !== "malformed") throw new ChatInputError("该格式错误的问题已无法重试。请刷新会话。");
+	if (calls.some(call => call.status === "answerable")) throw new ChatInputError("请先回答或放弃剩余的问题，再重试这一条。");
 	return calls.filter(call => call.status === "malformed").map(call => ({
 		id: newMessageId(), role: "toolResult", toolCallId: call.toolCallId, toolName: call.tool,
 		content: [{ type: "text", text: `Tool call "${call.tool}" could not be displayed as a complete question. The learner requested a replacement, not an answer. Re-issue the question with complete, valid arguments.` }],
@@ -426,11 +458,11 @@ export function retryDrops(messages: readonly LhMessage[]): Set<string> {
 	if (ids.size === 0) {
 		const failure = failedResponseAtEnd(messages);
 		if (failure) {
-			throw new ChatInputError(`${failure.errorMessage ?? "An error occurred."}\n\nThis response cannot be retried after compaction. Send a new message to continue.`);
+			throw new ChatInputError(`${failure.errorMessage ?? "发生错误。"}\n\n该回复在上下文压缩后无法重试。请发送新消息以继续。`);
 		}
-		throw new ChatInputError("retry input requires a failed turn to retry");
+		throw new ChatInputError("重试输入需要存在可重试的失败回合");
 	}
-	if (!before || before.role === "assistant") throw new ChatInputError("retry input leaves no input to continue from");
+	if (!before || before.role === "assistant") throw new ChatInputError("重试输入没有可用于继续的输入");
 	return ids;
 }
 

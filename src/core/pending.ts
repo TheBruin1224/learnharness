@@ -160,16 +160,16 @@ export function findPendingToolCall(messages: UIMessage[], authority?: string | 
  * renders it as the quiet transcript shimmer.
  */
 const ACTIVITY_LABELS: Record<string, string> = {
-	read: "Reading a file…",
-	ls: "Listing a directory…",
-	find: "Finding files…",
-	grep: "Searching file contents…",
-	research: "Dispatching research…",
-	demo: "Building a demo…",
-	visual: "Making a visual…",
-	pdf: "Reading a PDF…",
-	plan_init: "Drawing up the plan…",
-	probe_done: "Concluding the assessment…",
+	read: "正在读取文件…",
+	ls: "正在列出目录…",
+	find: "正在查找文件…",
+	grep: "正在搜索文件内容…",
+	research: "正在派出调研…",
+	demo: "正在构建演示…",
+	visual: "正在绘制图像…",
+	pdf: "正在阅读 PDF…",
+	plan_init: "正在拟定计划…",
+	probe_done: "正在总结评估…",
 };
 
 /** The activity label for ONE running tool (owner, streaming round
@@ -178,8 +178,8 @@ const ACTIVITY_LABELS: Record<string, string> = {
  *  bottom line. Question tools are excluded here: their input-streaming
  *  part renders in the dock, never a live card. */
 export function toolActivityLabel(tool: string): string {
-	if ((QUESTION_TOOLS as readonly string[]).includes(tool)) return "Writing a question…";
-	return ACTIVITY_LABELS[tool] ?? "Working…";
+	if ((QUESTION_TOOLS as readonly string[]).includes(tool)) return "正在出题…";
+	return ACTIVITY_LABELS[tool] ?? "处理中…";
 }
 
 export function streamingToolActivity(messages: UIMessage[]): string | null {

@@ -374,7 +374,7 @@ export function PlanDiagram({
 						: {}),
 			}}
 			role="img"
-			aria-label="Plan diagram"
+			aria-label="计划图"
 		>
 			<defs>
 				<marker
@@ -519,11 +519,11 @@ export function PlanBlock({ data, onOpen }: { data: PlanBlockData; onOpen: () =>
 	const plan = usePlanLayout(data);
 	const { appearance } = useAppearance();
 	return (
-		<Hint label="Open the full plan" side="bottom">
+		<Hint label="打开完整计划" side="bottom">
 <button
 			type="button"
 			data-testid="plan-block-full"
-			aria-label="Open the full plan"
+			aria-label="打开完整计划"
 			onClick={onOpen}
 			className="block w-full text-left"
 		>
@@ -589,12 +589,21 @@ const POPUP_PAD = GLOW_REACH;
  * territory. Surface 80% + blur (owner decision): the transcript ghosts
  * through while the focus owns the session area.
  */
-export function PlanPopup({ messages, onClose }: { messages: readonly PopupMessage[]; onClose: () => void }) {
+export function PlanPopup({ messages, currentNodeId, onClose }: { messages: readonly PopupMessage[]; currentNodeId?: string | null; onClose: () => void }) {
 	const tree = useMemo(() => latestTree(messages), [messages]);
-	const statuses = useMemo(
-		() => (tree ? derivePlanStatuses(tree, messages as Parameters<typeof derivePlanStatuses>[1]) : null),
-		[tree, messages],
-	);
+	const statuses = useMemo(() => {
+		const derived = tree ? derivePlanStatuses(tree, messages as Parameters<typeof derivePlanStatuses>[1]) : null;
+		/* Manual advance (review round 2026-12-01): the learner's Next-
+		 * chapter click — not a check — moves the lesson. When the caller
+		 * hands the scan-derived chapter (chat.tsx), IT is the current node
+		 * and the check-derived current renders as visited: the lesson has
+		 * been there. Absent/unknown ids keep the pure derivation. */
+		if (!derived || !tree || !currentNodeId || currentNodeId === derived.current) return derived;
+		if (!tree.nodes.some((n) => n.id === currentNodeId)) return derived;
+		const visited = new Set(derived.visited);
+		if (derived.current) visited.add(derived.current);
+		return { current: currentNodeId, visited } as typeof derived;
+	}, [tree, messages, currentNodeId]);
 	const statusOf = (id: string): PlanNodeStatus => (statuses ? derivedNodeStatus(statuses, id) : "upcoming");
 
 	const rootRef = useRef<HTMLDivElement>(null);
@@ -721,19 +730,19 @@ export function PlanPopup({ messages, onClose }: { messages: readonly PopupMessa
 			// Ranked inside the session's bounded view stack, below app modals.
 			style={{ zIndex: 100 + layer.order }}
 			role="region"
-			aria-label="The full plan"
+			aria-label="完整计划"
 			onClick={(e) => {
 				if (e.target === e.currentTarget) onClose();
 			}}
 		>
 			<div className="mb-2 flex items-center gap-2">
-				<span className="text-sm font-medium">The plan</span>
-				<span className="text-xs text-muted-foreground">live — statuses derive from your check outcomes</span>
-				<Hint label="Close" binding="escape" side="left">
+				<span className="text-sm font-medium">计划</span>
+				<span className="text-xs text-muted-foreground">实时，状态由你的检查结果推导</span>
+				<Hint label="关闭" binding="escape" side="left">
 <button
 					type="button"
 					onClick={onClose}
-					aria-label="Close"
+					aria-label="关闭"
 					data-testid="plan-popup-close"
 					className="ml-auto rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
 				>
@@ -783,22 +792,22 @@ export function PlanPopup({ messages, onClose }: { messages: readonly PopupMessa
 						</div>
 						<PlanLayoutProbe probe={plan.probe} />
 						<div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-end justify-between p-2">
-							<span className="text-xs text-muted-foreground/60">Drag to pan · scroll to zoom</span>
+							<span className="text-xs text-muted-foreground/60">拖动平移 · 滚动缩放</span>
 							<div className="flex gap-1">
-								<Hint label="Zoom out" side="bottom">
+								<Hint label="缩小" side="bottom">
 <button
 									type="button"
-									aria-label="Zoom out"
+									aria-label="缩小"
 									onClick={() => stepZoom(1 / 1.25)}
 									className="pointer-events-auto flex size-7 items-center justify-center rounded-md border border-border/70 bg-card/80 text-muted-foreground backdrop-blur transition-colors hover:bg-accent hover:text-foreground"
 								>
 									<MinusIcon className="size-3.5" />
 								</button>
 </Hint>
-								<Hint label="Fit plan to screen" side="bottom">
+								<Hint label="计划适应屏幕" side="bottom">
 <button
 									type="button"
-									aria-label="Fit plan to screen"
+									aria-label="计划适应屏幕"
 									onClick={fitView}
 									data-testid="plan-popup-fit"
 									className="pointer-events-auto flex size-7 items-center justify-center rounded-md border border-border/70 bg-card/80 text-muted-foreground backdrop-blur transition-colors hover:bg-accent hover:text-foreground"
@@ -806,10 +815,10 @@ export function PlanPopup({ messages, onClose }: { messages: readonly PopupMessa
 									<MaximizeIcon className="size-3.5" />
 								</button>
 </Hint>
-								<Hint label="Zoom in" side="bottom">
+								<Hint label="放大" side="bottom">
 <button
 									type="button"
-									aria-label="Zoom in"
+									aria-label="放大"
 									onClick={() => stepZoom(1.25)}
 									className="pointer-events-auto flex size-7 items-center justify-center rounded-md border border-border/70 bg-card/80 text-muted-foreground backdrop-blur transition-colors hover:bg-accent hover:text-foreground"
 								>
@@ -821,7 +830,7 @@ export function PlanPopup({ messages, onClose }: { messages: readonly PopupMessa
 					</>
 				) : (
 					<div className="flex h-full items-center justify-center text-sm text-muted-foreground">
-						No plan in this session yet.
+						本会话还没有计划。
 					</div>
 				)}
 			</div>

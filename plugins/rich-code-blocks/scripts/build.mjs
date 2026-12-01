@@ -41,7 +41,7 @@ const worker = await build({
       const original = fs.readFileSync(file, "utf8");
       const failure = "        deleteEverything();\n        throw new Error('TeX engine render failed. Set `options.showConsole` to `true` to see logs.');";
       if (original.split(failure).length !== 2) throw new Error("Pinned TeX diagnostic adaptation no longer matches; review the dependency before building.");
-      return { contents: original.replace(failure, `        const failure = new Error('TeX compilation failed.');
+      return { contents: original.replace(failure, `        const failure = new Error('TeX 编译失败。');
         try {
             const log = Buffer.from(readFileSync('input.log'));
             const first = log.indexOf('\\n!');
@@ -59,7 +59,7 @@ const worker = await build({
     });
     builder.onResolve({ filter: /^(jsdom|svgo)$/ }, ({ path: name }) => ({ path: name, namespace: "node-only" }));
     builder.onLoad({ filter: /.*/, namespace: "node-only" }, () => ({
-      contents: 'export class JSDOM { constructor() { throw new Error("DOM parsing is unavailable in the TeX worker."); } } export function optimize() { throw new Error("Node SVG optimization is unavailable in the TeX worker."); }', loader: "js",
+      contents: 'export class JSDOM { constructor() { throw new Error("TeX 工作线程内不支持 DOM 解析。"); } } export function optimize() { throw new Error("TeX 工作线程内不支持 Node SVG 优化。"); }', loader: "js",
     }));
   } }],
 });

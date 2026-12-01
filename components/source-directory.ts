@@ -54,7 +54,7 @@ export function useSourceDirectory(enabled: boolean) {
 					body: JSON.stringify(action),
 				});
 				const body = await response.json() as { createdFolderId?: unknown; error?: unknown };
-				if (!response.ok) throw new Error(typeof body.error === "string" ? body.error : "Could not save folders.");
+				if (!response.ok) throw new Error(typeof body.error === "string" ? body.error : "无法保存文件夹。");
 				// The acknowledgement describes the directory at commit time; a
 				// later window's write may already be reflected in an SSE read.
 				// Never install the POST snapshot. Reconcile with a fresh GET.

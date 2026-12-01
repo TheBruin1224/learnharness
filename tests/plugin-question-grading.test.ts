@@ -115,7 +115,7 @@ for (const mode of ["throw", "reject", "non-error", "fake-abort", "nan", "undefi
 	assert("error" in grading);
 	assert.equal(typeof grading.error, "string");
 	if (mode === "throw" || mode === "reject") assert.equal(grading.error, "Grading failed");
-	if (mode === "non-error") assert.equal(grading.error, "An error occurred.");
+	if (mode === "non-error") assert.equal(grading.error, "发生错误。");
 	if (mode === "fake-abort") assert.equal(grading.error, "Not cancellation");
 	assert(pendingPluginQuestionOf(f.record.messages));
 	assert.deepEqual(details(prepared.finish(f.record, grading)).grading, grading);
@@ -190,7 +190,7 @@ test("operation cancellation after grading settlement still refuses finish", asy
 test("synchronous refinement loses exact authority before preparation can return", () => {
 	const f = fixture();
 	f.definition.validateAnswer = () => { f.reregister(); return []; };
-	assert.throws(() => preparePluginQuestionSubmission(f.record, f.input, f.resolve), /unavailable/);
+	assert.throws(() => preparePluginQuestionSubmission(f.record, f.input, f.resolve), /不可用/);
 	assert(pendingPluginQuestionOf(f.record.messages));
 });
 
@@ -215,9 +215,9 @@ test("protocol v1 never retroactively grades and the synchronous helper refuses 
 	assert.equal(details(preparePluginQuestionAnswer(old.record, old.input, old.resolve)).grading, undefined);
 	assert.equal(calls, 0);
 	const current = fixture();
-	assert.throws(() => preparePluginQuestionAnswer(current.record, current.input, current.resolve), /grad/i);
+	assert.throws(() => preparePluginQuestionAnswer(current.record, current.input, current.resolve), /判分/);
 	const required = preparePluginQuestionSubmission(current.record, current.input, current.resolve);
-	assert.throws(() => required.finish(current.record, { result: false }), /not completed/);
+	assert.throws(() => required.finish(current.record, { result: false }), /尚未完成/);
 	await required.grade!(new AbortController().signal);
 	for (const bad of [undefined, {}, { error: 7 }, { result: NaN }, { result: null, error: "both" }])
 		assert.throws(() => required.finish(current.record, bad as PluginQuestionGradingOutcome));

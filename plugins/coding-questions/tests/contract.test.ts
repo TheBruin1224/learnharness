@@ -84,7 +84,7 @@ test("grader recipe narrowing preserves literal strings/arguments and rejects un
   Object.freeze(recipe.args);
   Object.freeze(recipe);
   assert.deepEqual(readTests({ language: "anything", tests: recipe }), recipe);
-  for (const payload of [undefined, null, [], {}, { tests: null }, { tests: false }, { tests: {} }, { tests: { ...recipe, program: " \n" } }, { tests: { ...recipe, args: [1] } }, { tests: { ...recipe, code: " \n" } }]) assert.throws(() => readTests(payload), /unavailable|invalid/);
+  for (const payload of [undefined, null, [], {}, { tests: null }, { tests: false }, { tests: {} }, { tests: { ...recipe, program: " \n" } }, { tests: { ...recipe, args: [1] } }, { tests: { ...recipe, code: " \n" } }]) assert.throws(() => readTests(payload), /不可用|无效/);
 });
 
 test("readiness and saved answer schema agree; never trim code", () => {

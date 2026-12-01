@@ -38,7 +38,7 @@ function createChat(title: string, kind?: "practice"): ChatRecord {
 	const now = new Date().toISOString();
 	const record: ChatRecord = {
 		id: `chat_${Date.now().toString(36)}_${crypto.randomUUID().slice(0, 8)}`,
-		title: title.trim() || "Untitled session",
+		title: title.trim() || "未命名会话",
 		createdAt: now,
 		updatedAt: now,
 		messages: [],
@@ -197,7 +197,7 @@ function saveSettings(id: string, settings: ChatSettings): void {
 function renameChat(id: string, title: string): ChatRecord {
 	const record = getChat(id);
 	if (!record) throw new Error(`Chat not found: ${id}`);
-	record.title = title.trim() || "Untitled session";
+	record.title = title.trim() || "未命名会话";
 	writeChat(record);
 	emit("chats-changed", {});
 	return record;

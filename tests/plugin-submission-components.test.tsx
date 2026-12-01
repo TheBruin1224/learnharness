@@ -18,7 +18,7 @@ const answer = buildAnswer(qd, { text: "" });
 
 test("submitted images use explicit bytes, prose-sized previews, and no extra toolbar", () => {
 	const html = renderToStaticMarkup(<SubmittedImages images={[image]} />);
-	assert.match(html, /<figure[^>]*mx-auto[^>]*w-fit/); assert.match(html, /alt="Submitted image"/); assert.match(html, /data:image\/png;base64,iVBORw0KGgo=/);
+	assert.match(html, /<figure[^>]*mx-auto[^>]*w-fit/); assert.match(html, /alt="提交的图片"/); assert.match(html, /data:image\/png;base64,iVBORw0KGgo=/);
 	assert.match(html, /opacity-100/); assert.match(html, /--lh-prose-size/); assert.match(html, /--lh-prose-leading/);
 	assert.match(html, /max-height:calc\([^;]*\* 5\)/); assert.match(html, /max-width:min\(100%, calc\(/);
 	assert.doesNotMatch(html, /60vh|download|invert/);
@@ -27,11 +27,11 @@ test("submitted images use explicit bytes, prose-sized previews, and no extra to
 
 test("image-only practice thinking, question thinking, reading and answer containers remain visible at full pixel opacity", () => {
 	const thinking = renderToStaticMarkup(<ThinkingBlock text="" images={[image]} />);
-	assert.match(thinking, /Submitted image/); assert.doesNotMatch(thinking, /text-foreground\/50[^>]*><[^>]*img/);
-	assert.match(renderToStaticMarkup(<ThinkingCard data={{ text: "", problemCallId: "problem", images: [image] }} />), /Submitted image/);
+	assert.match(thinking, /提交的图片/); assert.doesNotMatch(thinking, /text-foreground\/50[^>]*><[^>]*img/);
+	assert.match(renderToStaticMarkup(<ThinkingCard data={{ text: "", problemCallId: "problem", images: [image] }} />), /提交的图片/);
 	const html = renderToStaticMarkup(<AnsweredCard answer={{ ...answer, images: { answer: [image], thinking: [image], readingThinking: [image] } }} />);
 	assert.match(html, /reading-thinking-block/); assert.match(html, /your-thinking/);
-	assert.equal((html.match(/alt="Submitted image"/g) ?? []).length, 3);
+	assert.equal((html.match(/alt="提交的图片"/g) ?? []).length, 3);
 	assert.match(renderToStaticMarkup(<ThinkingBlock text="drawing.png" />), /drawing.png/);
 	assert.doesNotMatch(renderToStaticMarkup(<ThinkingBlock text="drawing.png" />), /<img/);
 });
@@ -39,7 +39,7 @@ test("image-only practice thinking, question thinking, reading and answer contai
 test("pending image input makes an empty between-problems composer send rather than Next", () => {
 	assert.equal(enterAction({ busy: false, canSend: true, nextProblem: true }), "send");
 	const html = renderToStaticMarkup(<ChatSessionComposer busy={false} value="" revision={0} pendingInput onChange={() => {}} onSend={() => {}} onStop={() => {}} sendAllowed dictationActive={false} nextProblem />);
-	assert.match(html, /aria-label="Send"/); assert.doesNotMatch(html, /next-problem-button/);
+	assert.match(html, /aria-label="发送"/); assert.doesNotMatch(html, /next-problem-button/);
 });
 
 let cleanup: (() => Promise<void>) | undefined;

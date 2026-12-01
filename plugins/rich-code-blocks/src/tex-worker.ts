@@ -14,7 +14,7 @@ worker.onmessage = async ({ data }) => {
     checkSource("tikz", data.source);
     // Always use the plugin's explicit local resource root, never the package CDN default.
     const url = new URL(data.resourcesUrl);
-    if (url.origin !== new URL(import.meta.url).origin) throw new Error("TeX resources must be local plugin assets.");
+    if (url.origin !== new URL(import.meta.url).origin) throw new Error("TeX 资源必须来自插件本地的资产文件。");
     if (!loader || resourceUrl !== url.href) { resourceUrl = url.href; loader = new BrowserResourceLoader(url.href); }
     const dvi = await tex(prepareTexSource(data.source), { showConsole: false }, loader);
     // The library's DOM parse is NOT a sanitizer. Our main-thread static SVG

@@ -27,7 +27,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
 	const { id } = await ctx.params;
 	await reconcilePluginQuestionCompatibility(stores.chatStore, id);
 	let chat = getChat(id);
-	if (!chat) return Response.json({ error: "Unknown chat" }, { status: 404 });
+	if (!chat) return Response.json({ error: "会话不存在。" }, { status: 404 });
 
 	let input;
 	try {
@@ -44,7 +44,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
 	// never overwrite entries appended while this body was arriving. Plugin
 	// targets additionally require exact saved-occurrence authority below.
 	chat = getChat(id);
-	if (!chat) return Response.json({ error: "Unknown chat" }, { status: 404 });
+	if (!chat) return Response.json({ error: "会话不存在。" }, { status: 404 });
 
 	let appends;
 	try {

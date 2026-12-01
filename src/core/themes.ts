@@ -86,18 +86,18 @@ function isHex(value: unknown): value is string {
 /** Validate an imported theme: `{ ok: false, error }` names the first bad
  *  field so the import card can say what is wrong. Unknown keys drop. */
 export function parseThemeFile(raw: unknown): { ok: true; theme: ThemeFile } | { ok: false, error: string } {
-	if (!raw || typeof raw !== "object" || Array.isArray(raw)) return { ok: false, error: "theme must be a JSON object" };
+	if (!raw || typeof raw !== "object" || Array.isArray(raw)) return { ok: false, error: "theme 必须是 JSON 对象" };
 	const r = raw as Record<string, unknown>;
-	if (typeof r.name !== "string" || !r.name.trim()) return { ok: false, error: "name must be a non-empty string" };
-	if (!themeIdFromName(r.name)) return { ok: false, error: "name must contain a letter or digit" };
-	if (r.mode !== "dark" && r.mode !== "light") return { ok: false, error: 'mode must be "dark" or "light"' };
+	if (typeof r.name !== "string" || !r.name.trim()) return { ok: false, error: "name 必须是非空字符串" };
+	if (!themeIdFromName(r.name)) return { ok: false, error: "name 必须包含字母或数字" };
+	if (r.mode !== "dark" && r.mode !== "light") return { ok: false, error: 'mode 必须是 "dark" 或 "light"' };
 	if (!r.colors || typeof r.colors !== "object" || Array.isArray(r.colors)) {
-		return { ok: false, error: "colors must be an object" };
+		return { ok: false, error: "colors 必须是对象" };
 	}
 	const c = r.colors as Record<string, unknown>;
 	const colors = {} as ThemeColors;
 	for (const key of THEME_COLOR_KEYS) {
-		if (!isHex(c[key])) return { ok: false, error: `colors.${key} must be a #hex color` };
+		if (!isHex(c[key])) return { ok: false, error: `colors.${key} 必须是 #hex 颜色值` };
 		colors[key] = c[key];
 	}
 	return { ok: true, theme: { name: r.name.trim(), mode: r.mode, colors } };

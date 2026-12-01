@@ -8,6 +8,7 @@ import { Hint } from "@/components/ui/hint";
 
 /** Host presentation shared by persisted worker results and the plugin widget.
  * Rich bodies may replace the text, never the host identity/status. */
+const statusLabels = { succeeded: "已完成", failed: "失败", cancelled: "已取消", interrupted: "已中断" } as const;
 export function PluginWorkerResultSurface({ label, status, text, children, presentation = "collapsed" }: {
 	label: string;
 	status: "succeeded" | "failed" | "cancelled" | "interrupted";
@@ -18,10 +19,10 @@ export function PluginWorkerResultSurface({ label, status, text, children, prese
 	const icon = status === "succeeded" ? <CheckIcon aria-hidden="true" className="size-3.5" />
 		: status === "failed" ? <XIcon aria-hidden="true" className="size-3.5 text-error" />
 			: <CircleX aria-hidden="true" className="size-3.5" />;
-	const tooltip = `${label}: ${status}`;
+	const tooltip = `${label}: ${statusLabels[status]}`;
 	const heading = <>
 		<span className="font-medium tracking-wide text-foreground">{label}</span>
-		<span className="sr-only"> {status}</span>
+		<span className="sr-only"> {statusLabels[status]}</span>
 	</>;
 	const body = children ?? <div className="text-sm [&_p:first-child]:mt-0 [&_p:last-child]:mb-0"><MessageResponse>{text}</MessageResponse></div>;
 	if (presentation === "card") return (

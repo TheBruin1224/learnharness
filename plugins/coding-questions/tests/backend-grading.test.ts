@@ -65,7 +65,7 @@ test("public registered grader executes the supplied recipe after submission, re
   const unavailable = readTestResult(await grade({ ...context, input: { ...context.input, payload: { ...payload, tests: { ...payload.tests, program: "coding-missing-program-backend-fixture" } } } }));
   assert.equal(unavailable?.status, "error");
   assert.equal(unavailable?.exitCode, null);
-  assert.match(unavailable!.message!, /launch/i);
+  assert.match(unavailable!.message!, /无法启动/);
 
   controller.abort();
   await assert.rejects(Promise.resolve().then(() => grade(context)), { name: "AbortError" });

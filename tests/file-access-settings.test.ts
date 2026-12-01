@@ -34,7 +34,7 @@ after(async () => {
 	for (const [key, value] of Object.entries(prior)) { if (value === undefined) delete process.env[key]; else process.env[key] = value; }
 	await fs.rm(root, { recursive: true, force: true });
 });
-const blocked = /File-access configuration.*blocked/;
+const blocked = /文件访问配置.*已被阻止/;
 
 describe("strict persisted file-access policy", () => {
 	it("genuinely absent preferences default OFF, including a not-yet-created data folder", async () => {

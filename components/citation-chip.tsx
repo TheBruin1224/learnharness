@@ -34,7 +34,7 @@ export function CitationQuoteCard({ citation, onOpenSource }: { citation: TutorC
 			<blockquote className="max-h-64 overflow-y-auto whitespace-pre-wrap border-l-2 border-muted-foreground/30 pl-2 text-sm">{citation.text}</blockquote>
 			{citation.comment ? <p className="whitespace-pre-wrap text-sm">{citation.comment}</p> : null}
 			<button type="button" className="inline-flex items-center gap-1 self-start text-xs font-medium text-muted-foreground hover:text-foreground" onClick={onOpenSource}>
-				<ArrowUpRight aria-hidden="true" className="size-3.5" />Go to source
+				<ArrowUpRight aria-hidden="true" className="size-3.5" />跳转到原文
 			</button>
 		</div>
 	);
@@ -68,7 +68,7 @@ export function CitationChip({ citation, variant, contentEditable, source }: Cit
 			<button
 				ref={labelRef}
 				type="button"
-				aria-label={variant === "composer" ? `View cited tutor text: ${label}` : `Quoted tutor text: ${label}`}
+				aria-label={variant === "composer" ? `查看引用的导师原文：${label}` : `已引用的导师原文：${label}`}
 				aria-expanded={variant === "transcript" ? cardOpen : undefined}
 				title={citation.text}
 				className="inline-flex min-w-0 items-center gap-1 text-left"
@@ -81,7 +81,7 @@ export function CitationChip({ citation, variant, contentEditable, source }: Cit
 			{variant === "composer" ? (
 				<button
 					type="button"
-					aria-label={citation.comment ? "Edit citation comment" : "Add comment to citation"}
+					aria-label={citation.comment ? "编辑引用注释" : "为引用添加注释"}
 					className="shrink-0 rounded p-0.5 text-muted-foreground hover:text-foreground"
 					onPointerDown={(event) => event.preventDefault()}
 					onClick={() => { if (source) actions?.editComment?.(citation, source); }}

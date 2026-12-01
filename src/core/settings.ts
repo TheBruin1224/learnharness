@@ -348,6 +348,30 @@ export interface DictationSettings {
 	language?: DictationLanguage;
 }
 
+/** Chapter advancement (owner 2026-11-30): who moves the lesson to the next
+ *  plan node. "auto" is the doctrine default — the teacher moves on by
+ *  asking about the next node. "manual" locks the chapter: only the
+ *  learner's Next-chapter click releases it (the teach quizzing tools
+ *  reject out-of-chapter nodeIds while locked — see teaching-cadence.ts).
+ *  TEACHING sessions only; the prober's assessment is untouched. */
+export type AdvanceMode = "auto" | "manual";
+export const ADVANCE_MODES = ["auto", "manual"] as const;
+export function isAdvanceMode(value: unknown): value is AdvanceMode {
+	return value === "auto" || value === "manual";
+}
+
+/** Quiz frequency (owner 2026-11-30): when the teacher poses its graded
+ *  checks. "perStep" is the doctrine default (predict→step→check every
+ *  step). "chapterEnd" caps a chapter at ONE quizzing call on its node.
+ *  "onDemand" drops the teach quizzing tools entirely until the learner's
+ *  Quiz-me click arms the next turn. The mechanic (choice vs free recall)
+ *  stays independent — this switches WHEN, never HOW. */
+export type QuizFrequency = "perStep" | "chapterEnd" | "onDemand";
+export const QUIZ_FREQUENCIES = ["perStep", "chapterEnd", "onDemand"] as const;
+export function isQuizFrequency(value: unknown): value is QuizFrequency {
+	return value === "perStep" || value === "chapterEnd" || value === "onDemand";
+}
+
 /** Agent settings — everything about the non-conversation machinery. */
 export interface AgentSettings {
 	/** Maximum simultaneous background-worker model requests (default 8).
@@ -379,6 +403,14 @@ export interface AgentSettings {
 	 *  route); the switch is explicit so users keep a file on disk but run
 	 *  the source default to compare (owner decision 2026-09-19). */
 	prompts?: Record<string, boolean>;
+	/** Chapter advancement (owner 2026-11-30): absent = "auto" — the
+	 *  doctrine default, byte-identical to every older session. "manual"
+	 *  locks the chapter until the learner's Next-chapter click. */
+	advance?: AdvanceMode;
+	/** Quiz frequency (owner 2026-11-30): absent = "perStep" — the
+	 *  doctrine default. Independent of the quizzing MECHANIC
+	 *  (tools.explain): WHEN checks fire vs HOW they are graded. */
+	quizFrequency?: QuizFrequency;
 	/** Optional learner-source boundary, OFF when absent. ON with no folders
 	 *  refuses all learner-source reads. Paths are absolute or ~/ anchored;
 	 *  the current policy is read per new tool call/job start. Existing
@@ -401,9 +433,9 @@ export interface MdRenderingSettings {
  *  sets (`expandByDefault` is the factory value) and whose chat shortcut
  *  flips every block of the kind for the page load. */
 export const DISCLOSURES = {
-	userThinking: { expandByDefault: true, action: "toggle-user-thinking", label: "Your thinking" },
-	why: { expandByDefault: false, action: "toggle-why", label: "Why explanations" },
-	agentThinking: { expandByDefault: false, action: "toggle-agent-thinking", label: "Agent thinking" },
+	userThinking: { expandByDefault: true, action: "toggle-user-thinking", label: "你的思考" },
+	why: { expandByDefault: false, action: "toggle-why", label: "原因解释" },
+	agentThinking: { expandByDefault: false, action: "toggle-agent-thinking", label: "智能体的思考" },
 } as const satisfies Record<string, { expandByDefault: boolean; action: KeyAction; label: string }>;
 
 export type DisclosureKind = keyof typeof DISCLOSURES;
@@ -795,6 +827,11 @@ function sanitizeAgent(raw: Record<string, unknown>): AgentSettings {
 	if (tools) out.tools = tools;
 	const prompts = sanitizeBooleanMap(raw.prompts);
 	if (prompts) out.prompts = prompts;
+	// Teaching cadence (owner 2026-11-30): lenient read side — a bad value
+	// drops the key and the doctrine default resumes; the write side's
+	// parser is strict (the graphTools discipline).
+	if (isAdvanceMode(raw.advance)) out.advance = raw.advance;
+	if (isQuizFrequency(raw.quizFrequency)) out.quizFrequency = raw.quizFrequency;
 	// Search preference: lenient read side (an unknown engine id drops;
 	// the write side's parser is strict — a stale client can't brick the
 	// record, it just loses the pin and auto-detection resumes).

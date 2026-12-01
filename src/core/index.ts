@@ -48,6 +48,10 @@ export * from "./native-messages.ts";
 export { copyImmutableData } from "./immutable-data.ts";
 export * from "./compaction.ts";
 export * from "./input-events.ts";
+// teaching-cadence.ts (teaching cadence, 2026-11-30): the transcript-derived
+// lock/counts/arming behind agent.advance + agent.quizFrequency — pure,
+// browser-safe (server tools and tests share the seam).
+export * from "./teaching-cadence.ts";
 export { parseFilePaths, quoteFilePath, filePathLabel, isDirectoryReference, directoryReferencePath } from "./file-paths.ts";
 export type { FilePathPart } from "./file-paths.ts";
 export * from "./citations.ts";

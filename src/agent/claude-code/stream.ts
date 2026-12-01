@@ -68,10 +68,10 @@ const STOP_REASONS: Record<string, StopReason> = {
 	refusal: "error",
 };
 
-const REFUSAL_MESSAGE = "The model refused to complete the request";
+const REFUSAL_MESSAGE = "模型拒绝完成该请求";
 const ABORT_MESSAGE = "Request was aborted";
 const START_FAILED_MESSAGE = "claude CLI failed to start";
-const NO_STOP_REASON_MESSAGE = "claude CLI ended the message without a stop reason";
+const NO_STOP_REASON_MESSAGE = "claude CLI 结束了消息但没有给出停止原因";
 const NOT_STREAMED_MESSAGE = "claude CLI finished without streaming its response";
 const NOT_SIGNED_IN_ERROR = "authentication_failed";
 
@@ -385,7 +385,7 @@ class ClaudeTurn {
 
 		if (!mapped) {
 			this.output.stopReason = "error";
-			this.output.errorMessage = `Unhandled stop reason: ${stopReason}`;
+			this.output.errorMessage = `未处理的停止原因：${stopReason}`;
 			return;
 		}
 

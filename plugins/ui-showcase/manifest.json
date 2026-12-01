@@ -4,7 +4,7 @@
   "name": "UI Showcase",
   "version": "0.1.0",
   "minAppVersion": "0.4.1",
-  "description": "An ephemeral gallery of public host UI controls, local callbacks, and native session surfaces. Requires the current feature/plugin-architecture UI APIs.",
+  "description": "展示公共宿主 UI 控件、本地回调与原生会话浮层的临时示例集。需要当前的 feature/plugin-architecture UI API。",
   "main": "main.js",
   "styles": "styles.css"
 }

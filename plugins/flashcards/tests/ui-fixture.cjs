@@ -47,7 +47,7 @@ function fixture(document) {
       update() {}, get disposed() { return disposed; },
     };
     handles.push(mount);
-    const close = document.createElement('button'); close.textContent = 'Close'; close.setAttribute('aria-label', 'Close');
+    const close = document.createElement('button'); close.textContent = '关闭'; close.setAttribute('aria-label', '关闭');
     close.onclick = () => mount.close(); container.append(close);
     cleanup = props.content(container, scope.signal);
     signal.addEventListener('abort', () => mount.dispose(), { once: true });
@@ -168,7 +168,7 @@ function fixture(document) {
       },
       mountMarkdown(container, props, { signal }) { markdowns.push({ text: props.text, signal }); return handle('markdown', container, props, signal, p => { container.textContent = p.text; }); },
       mountKnowledgePicker(container, props, { signal }) {
-        const button = document.createElement('button'); button.textContent = 'Pick nodes'; container.append(button);
+        const button = document.createElement('button'); button.textContent = '选择节点'; container.append(button);
         const mount = handle('knowledge', container, props, signal); button.onclick = () => mount.props.onChange(['p1']); return mount;
       },
       mountSettingsRows(container, props, { signal }) {

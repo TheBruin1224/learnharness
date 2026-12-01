@@ -16,8 +16,8 @@ class InputError extends Error {}
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
 async function objectBody(request: Request): Promise<Record<string, unknown>> {
 	let body: unknown;
-	try { body = await request.json(); } catch { throw new InputError("Expected a JSON object"); }
-	if (!body || typeof body !== "object" || Array.isArray(body)) throw new InputError("Expected a JSON object");
+	try { body = await request.json(); } catch { throw new InputError("请求体必须是 JSON 对象"); }
+	if (!body || typeof body !== "object" || Array.isArray(body)) throw new InputError("请求体必须是 JSON 对象");
 	return body as Record<string, unknown>;
 }
 export function createPluginTransport(deps: { getHost(): Promise<PluginTransportHost>; directory: string }) {
@@ -25,7 +25,7 @@ export function createPluginTransport(deps: { getHost(): Promise<PluginTransport
 		try { return await handle(); }
 		catch (error) {
 			const status = error instanceof InputError ? 400 : isPluginHostError(error) ? error.status : 500;
-			return json({ error: error instanceof Error || isPluginHostError(error) ? error.message : "Plugin request failed" }, status);
+			return json({ error: error instanceof Error || isPluginHostError(error) ? error.message : "插件请求失败" }, status);
 		}
 	};
 	const catalog = (host: PluginTransportHost) => ({ plugins: host.list(), directory: deps.directory, conflicts: host.conflicts() });
@@ -33,21 +33,21 @@ export function createPluginTransport(deps: { getHost(): Promise<PluginTransport
 		list: () => guarded(async () => json(catalog(await deps.getHost()))),
 		refresh: (request: Request) => guarded(async () => {
 			const body = await objectBody(request);
-			if (body.action !== "refresh") throw new InputError("Expected action: refresh");
+			if (body.action !== "refresh") throw new InputError("需要 action: refresh");
 			const host = await deps.getHost();
 			await host.refresh();
 			return json(catalog(host));
 		}),
 		setEnabled: (id: string, request: Request) => guarded(async () => {
 			const body = await objectBody(request);
-			if (typeof body.enabled !== "boolean") throw new InputError("enabled must be a boolean");
+			if (typeof body.enabled !== "boolean") throw new InputError("enabled 必须是布尔值");
 			const host = await deps.getHost();
 			await host.setEnabled(id, body.enabled);
 			return json(catalog(host));
 		}),
 		call: (id: string, request: Request) => guarded(async () => {
 			const body = await objectBody(request);
-			if (typeof body.operation !== "string" || !body.operation.trim()) throw new InputError("operation must be a nonempty string");
+			if (typeof body.operation !== "string" || !body.operation.trim()) throw new InputError("operation 必须是非空字符串");
 			const host = await deps.getHost();
 			return json({ result: (await host.call(id, body.operation, body.input)) ?? null });
 		}),

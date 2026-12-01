@@ -23,10 +23,10 @@ export function activate(ctx: PluginFrontendContext): () => void {
   scope.own(ctx.registerAction({ id: "open-gallery", name: "UI Showcase", run: () => ctx.app.openView("gallery") }));
   scope.own(ctx.placeAction({ id: "gallery-sidebar", actionId: "open-gallery", location: "sidebar" }));
   scope.own(ctx.registerAction({
-    id: "open-surface", name: "UI Showcase surface",
+    id: "open-surface", name: "UI Showcase 浮层",
     run(context) {
       if (context.placement !== "top-bar" || context.surface !== "session") {
-        throw new Error("UI Showcase surface requires a native session top-bar context.");
+        throw new Error("UI Showcase 浮层需要原生会话的顶栏上下文。");
       }
       if (scope.signal.aborted) return;
       const target = context.surfaceTarget, existing = surfaces.get(target);
@@ -48,5 +48,5 @@ export function activate(ctx: PluginFrontendContext): () => void {
 }
 
 function missingCapabilities(names: string): never {
-  throw new Error(`UI Showcase requires the current feature/plugin-architecture public UI API. Missing capabilities: ${names}. No fallback UI is provided.`);
+  throw new Error(`UI Showcase 需要当前 feature/plugin-architecture 公共 UI API。缺失能力：${names}。不提供回退 UI。`);
 }

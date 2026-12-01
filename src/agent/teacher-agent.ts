@@ -8,12 +8,19 @@ import { APP_IDENTITY, piEngineFor, type PiEngine } from "./models.ts";
 import { effectivePromptSegments } from "./prompt-segments.ts";
 import {
 	askUserQuestionTool,
+	cadenceProblems,
 	createProberTools,
+	createTeachTurnState,
 	createTeacherTools,
+	type PluginTeachCadence,
 	type ProbeDoneContext,
 	type ProberToolContext,
+	teacherCadenceArmed,
+	type TeachTurnState,
 	type TeacherToolContext,
+	type TeachingCadenceSettings,
 } from "./tools.ts";
+import { FINISH_CHAPTER_TOOL } from "../core/teaching-cadence.ts";
 import { practiceTools, createPracticeGate, type PracticeGate, type PracticeToolContext } from "./tools/practice.ts";
 import { pluginProblemTools, isPluginProblemPoseAcknowledgment, type NativePluginProblemContribution } from "./plugin-problem-tools.ts";
 import { healToolRecord, withArgumentHeal } from "./tools/heal.ts";
@@ -60,7 +67,7 @@ export type AgentKind = "prober" | "teacher" | "practice";
  * New builtin names must join this catalog; actual turn tools are reserved too. */
 export const CONVERSATION_TOOL_NAMES = Object.freeze([
 	...QUESTION_TOOLS, ...TOGGLEABLE_TOOLS, "probe_done", "read", "ls", "find", "grep",
-	"plan_init", "list_sessions", "list_propositions", "problem", "conclude", sendToUserTool.name,
+	"plan_init", "list_sessions", "list_propositions", "problem", "conclude", FINISH_CHAPTER_TOOL, sendToUserTool.name,
 ] as const);
 
 // P2 (2026-09-19): segment discovery + override resolution live in ONE
@@ -148,6 +155,16 @@ export interface AgentBuildOptions {
 	 *  fresh per turn, honoring enabled overrides (switch on + file
 	 *  exists); absent → the cached pure-source composition. */
 	promptSwitches?: Record<string, boolean>;
+	/** The resolved teaching cadence (owner 2026-11-30): agent.advance +
+	 *  agent.quizFrequency with defaults applied — the handler passes
+	 *  effective.agent through (same resolution point as toolToggles).
+	 * Teacher-only in effect: the prober's assessment flow is cadence-
+	 *  exempt by doctrine, and practice never composes quizzing tools.
+	 *  Absent (tests, bare agents) = the doctrine default — nothing
+	 *  appended, nothing enforced. Named teachingCadence, NOT teaching: the
+	 *  chat-handler's buildAgent seam already passes a `teaching: boolean`
+	 *  (the probe-done flag) in the same opts object. */
+	teachingCadence?: TeachingCadenceSettings;
 	/** Native conversation identity: the existing persisted chat id, reused
 	 * across reconstructed prober, teacher, and practice Agents.
 	 * Debug: when set AND LH_PROVIDER_EVENTS=1, raw provider stream events
@@ -179,6 +196,45 @@ export interface AgentBuildOptions {
  * (owner ruling 2026-09-25: no maximum-agent-turns net on the teaching
  * turn).
  */
+/** The cadence doctrine appendix (owner 2026-11-30; review round
+ *  2026-12-01): one block per non-default cadence knob, model-facing
+ *  English (the tool-error discipline — the model's contract language).
+ *  Teacher-only; the default (auto + perStep) appends NOTHING, so every
+ *  existing session's prompt stays byte-identical. Exported for tests. */
+export function teachingCadencePrompt(kind: AgentKind, teaching?: TeachingCadenceSettings): string {
+	if (kind !== "teacher" || !teaching) return "";
+	const parts: string[] = [];
+	if (teaching.advance === "manual") {
+		parts.push(
+			"## Chapter advancement — learner-controlled\n\n" +
+			"The learner controls when the lesson moves to the next plan node, and a chapter's end needs no check " +
+			"to advance. The session's current chapter is where the lesson stands: teach it, re-check it, repair " +
+			"it — but never teach or pose a quizzing question about a DIFFERENT node. When the learner says to " +
+			"move on, begin the next node's steps immediately.",
+		);
+	}
+	if (teaching.quizFrequency === "chapterEnd") {
+		parts.push(
+			"## Checks — chapter-end cadence\n\n" +
+			"Pose at most ONE quizzing question per plan node, and only after the chapter is explicitly finished: " +
+			"once a node's steps are taught, call " + FINISH_CHAPTER_TOOL + " with its nodeId — the node's single " +
+			"end-of-chapter check unlocks in that same turn. During a chapter, teach in motivated steps WITHOUT " +
+			"questions — genuine dialogue may still use ask_user_question. Repair by re-teaching, then finish " +
+			"the chapter and pose its one check.",
+		);
+	}
+	if (teaching.quizFrequency === "onDemand") {
+		parts.push(
+			"## Checks — on demand\n\n" +
+			"Do not quiz on your own. Teach in motivated steps without graded checks; answer what the learner " +
+			"asks in plain prose. Only when the learner asks to be quizzed, pose exactly ONE quizzing question " +
+			"(native or plugin) on the node you just taught — a refused attempt may be retried in the same turn, " +
+			"but once one check is posed, resume teaching until the learner asks again.",
+		);
+	}
+	return parts.join("\n\n---\n\n");
+}
+
 function makeQuestionStopper(kind: AgentKind) {
 	return (context: {
 		message: { content: Array<{ type: string; id?: string; name?: string }> };
@@ -202,7 +258,7 @@ function makeQuestionStopper(kind: AgentKind) {
 }
 
 function baseAgentOptions(kind: AgentKind, opts: AgentBuildOptions, tools: AgentTool<any, any>[], nodeExists?: (nodeId: string) => boolean,
-	practice?: { gate: PracticeGate; graphNodes: PracticeToolContext["graphNodes"] }) {
+	practice?: { gate: PracticeGate; graphNodes: PracticeToolContext["graphNodes"] }, pluginQuestionCadence?: PluginTeachCadence) {
 	// Practice never reaches the role fallback (the handler ALWAYS injects
 	// the session's conversation engine — practice rides the same
 	// conversation-spec resolution as teaching); the cast keeps AgentKind
@@ -214,7 +270,12 @@ function baseAgentOptions(kind: AgentKind, opts: AgentBuildOptions, tools: Agent
 	const composedPrompt = opts.promptSwitches
 		? composeInstructions(kind, opts.promptSwitches)
 		: composedInstructions[kind]!;
-	const builtinPrompt = narrationGuard ? `${composedPrompt}\n\n---\n\n${SEND_TO_USER_DELIVERY_RULE}` : composedPrompt;
+	// The cadence appendix (owner 2026-11-30) rides AFTER the composed
+	// fragments — the narration-guard precedent: an explicit later rule
+	// overrides the base cadence doctrine without rewriting any fragment.
+	const cadencePrompt = teachingCadencePrompt(kind, opts.teachingCadence);
+	const withCadence = cadencePrompt ? `${composedPrompt}\n\n---\n\n${cadencePrompt}` : composedPrompt;
+	const builtinPrompt = narrationGuard ? `${withCadence}\n\n---\n\n${SEND_TO_USER_DELIVERY_RULE}` : withCadence;
 	// Bind native read and preserve the kind/model-aware Claude output gate
 	// before resolving additive plugins. Explicit registries remain caller-owned.
 	const builtinTools = [
@@ -229,7 +290,7 @@ function baseAgentOptions(kind: AgentKind, opts: AgentBuildOptions, tools: Agent
 		? opts.pluginContributions({ chatId: opts.chatId, agent: kind }, [...CONVERSATION_TOOL_NAMES, ...builtinTools.map(tool => tool.name)])
 		: undefined;
 	const questionLedger = contributions?.questionTypes?.length && opts.chatId
-		? new PluginQuestionLedger(contributions.questionTypes, opts.chatId, nodeExists) : undefined;
+		? new PluginQuestionLedger(contributions.questionTypes, opts.chatId, nodeExists, pluginQuestionCadence) : undefined;
 	const problemTools = kind === "practice" && practice && opts.chatId
 		? pluginProblemTools(contributions?.problemTypes ?? [], opts.chatId, practice.gate, practice.graphNodes) : [];
 	// Never replace the builtin prompt or tools, or mutate an already-running Agent.
@@ -352,10 +413,27 @@ export function createTeacherAgent(
 	ctx?: TeacherToolContext,
 	opts: AgentBuildOptions = {},
 ) {
-	const tools = opts.tools ?? (ctx ? createTeacherTools(ctx, opts.toolToggles) : bareQuestionTools());
+	// The ONE per-request turn state (review 2026-12-01): the native teach
+	// tools AND the plugin teach questions close over the same instance, so
+	// the one-successful-pose-per-click latch and the same-turn
+	// finish_chapter unlock are shared across every question type. Explicit
+	// test registries (opts.tools) bypass it — caller-owned, cadence-free.
+	const turn: TeachTurnState | undefined = ctx ? createTeachTurnState(opts.teachingCadence) : undefined;
+	const tools = opts.tools ?? (ctx ? createTeacherTools(ctx, opts.toolToggles, opts.teachingCadence, turn) : bareQuestionTools());
+	// The plugin teach questions' cadence seam — same rules, same latch
+	// (armed gates their registration under onDemand, problemsFor chains
+	// the manual-chapter and chapter-end event checks into their execute).
+	const pluginTeachCadence: PluginTeachCadence | undefined =
+		ctx && opts.teachingCadence && opts.tools === undefined
+			? {
+				armed: teacherCadenceArmed(ctx, opts.teachingCadence),
+				problemsFor: (nodeId) => cadenceProblems(ctx, opts.teachingCadence, nodeId, turn),
+				turn: turn!,
+			}
+			: undefined;
 	return baseAgentOptions("teacher", opts, Object.values(tools), ctx
 		? nodeId => ctx.chatStore.getChat(ctx.chatId)?.tree?.nodes.some(node => node.id === nodeId) ?? false
-		: undefined);
+		: undefined, undefined, pluginTeachCadence);
 }
 
 /** The bare teach question set (tests, bare agents): quiz with the shared

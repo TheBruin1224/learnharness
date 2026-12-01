@@ -44,9 +44,9 @@ test('converted sources use UUID-only private paths and never embed Markdown in 
   assert.equal(fs.statSync(path.join(dir, 'sources', `${id}.md`)).mode & 0o777, 0o600);
   assert.equal(fs.statSync(path.join(dir, 'sources')).mode & 0o777, 0o700);
   for (const unsafe of ['../outside', '/tmp/outside', 'notes.md', '', null]) {
-    assert.throws(() => store.writeSource(unsafe, markdown), /Invalid file source ID/);
-    assert.throws(() => store.readSource(unsafe), /Invalid file source ID/);
-    assert.throws(() => store.removeSource(unsafe), /Invalid file source ID/);
+    assert.throws(() => store.writeSource(unsafe, markdown), /文件来源 ID 无效/);
+    assert.throws(() => store.readSource(unsafe), /文件来源 ID 无效/);
+    assert.throws(() => store.removeSource(unsafe), /文件来源 ID 无效/);
   }
   assert.equal(openStore(dir).readSource(id), markdown);
   store.removeSource(id); store.removeSource(id);
@@ -89,7 +89,7 @@ test('malformed and unsupported stores fail closed without overwriting original 
   const dir = directory(t), file = path.join(dir, 'flashcards.json');
   for (const bytes of ['{"broken":', JSON.stringify({ version: 99, revision: 0, decks: [], reviews: [], batches: [], propositions: {}, settings: {} })]) {
     fs.writeFileSync(file, bytes);
-    assert.throws(() => openStore(dir), /Could not read Flashcards data|Unsupported or invalid/);
+    assert.throws(() => openStore(dir), /无法读取闪卡数据|闪卡数据不受支持或已损坏/);
     assert.equal(fs.readFileSync(file, 'utf8'), bytes);
     assert.deepEqual(fs.readdirSync(dir), ['flashcards.json']);
   }

@@ -4,7 +4,7 @@
   "name": "Flashcards",
   "version": "0.1.0",
   "minAppVersion": "0.4.1",
-  "description": "Generate fact-recall cues from your knowledge graph and review them with FSRS-6. Generation uses your configured model and may incur cost. Native only; no Anki integration.",
+  "description": "从你的知识图谱生成事实记忆提示，并使用 FSRS-6 安排复习。生成会使用你配置的模型，可能产生费用。仅限本地原生界面，不集成 Anki。",
   "main": "main.js",
   "backend": "backend.cjs",
   "styles": "styles.css"

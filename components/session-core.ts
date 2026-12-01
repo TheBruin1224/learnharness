@@ -25,6 +25,8 @@ import {
 	newAnswerResult,
 	newNextMessage,
 	newProblemDismissedMarker,
+	newAdvanceChapterMessage,
+	newQuizMeMessage,
 	newThinkingMessage,
 	newUserMessage,
 	projectView,
@@ -378,7 +380,7 @@ export class SessionModel {
 		const providerError =
 			latest !== undefined &&
 			!this.incompleteUsageIds.has(latest.id) && (!live || latest.id === this.liveFailureId)
-				? { message: latest.errorMessage ?? "An error occurred." }
+				? { message: latest.errorMessage ?? "发生错误。" }
 				: null;
 		return {
 			messages: projectView(messages, live),
@@ -610,7 +612,7 @@ export class SessionModel {
 		if (event.type === "error") {
 			// Loop-level failure (agent.continue threw outside the stream) —
 			// raw text (owner ruling, Wave D): the banner shows exactly this.
-			this.setError(String(event.errorText ?? "An error occurred."));
+			this.setError(String(event.errorText ?? "发生错误。"));
 			return false;
 		}
 		const agent = event as unknown as AgentEvent;
@@ -915,7 +917,7 @@ export class SessionModel {
 				if (this.consumeAbort !== controller || !record) return refused();
 				// No verified record/liveness: retain the draft and never guess
 				// whether a lost acknowledgement meant the input was accepted.
-				if (!Array.isArray(record.messages) || typeof record.turnInFlight !== "boolean") throw new Error("An error occurred.");
+				if (!Array.isArray(record.messages) || typeof record.turnInFlight !== "boolean") throw new Error("发生错误。");
 				if (record.turnInFlight) {
 					settleDelivery();
 					await this.resumeStream(false);
@@ -950,6 +952,12 @@ export class SessionModel {
 			// The move-on signal (owner round 16): the NEXT PROBLEM line
 			// renders the instant the chip/Enter fires.
 			optimistic.push({ ...newNextMessage(), id: localId() });
+		} else if (input.type === "advance-chapter") {
+			// Teaching cadence (owner 2026-11-30): the canonical user
+			// message renders the instant the chip fires.
+			optimistic.push({ ...newAdvanceChapterMessage(), id: localId() });
+		} else if (input.type === "quiz-me") {
+			optimistic.push({ ...newQuizMeMessage(), id: localId() });
 		} else if (input.type === "answer") {
 			const tool = pendingCallTool(this.nativeHistory(), input.toolCallId) ?? "quiz";
 			const result = { ...newAnswerResult(input.toolCallId, tool, input.answer), id: localId() };

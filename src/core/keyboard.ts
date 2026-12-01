@@ -59,39 +59,39 @@ export interface KeyActionDef {
 }
 
 export const KEYBOARD_ACTIONS: readonly KeyActionDef[] = [
-	{ id: "toggle-dictation", label: "Toggle dictation", scope: "global", binding: "mod+d" },
-	{ id: "open-settings", label: "Open settings", scope: "global", binding: "mod+," },
-	{ id: "open-model-picker", label: "Model selector", scope: "global", binding: "mod+k" },
-	{ id: "cycle-thinking", label: "Cycle thinking level", scope: "global", binding: "shift+tab" },
-	{ id: "toggle-sidebar", label: "Toggle sessions sidebar", scope: "global", binding: "mod+b" },
-	{ id: "sessions-search", label: "Search sessions", scope: "global", binding: "mod+shift+f" },
+	{ id: "toggle-dictation", label: "开关听写", scope: "global", binding: "mod+d" },
+	{ id: "open-settings", label: "打开设置", scope: "global", binding: "mod+," },
+	{ id: "open-model-picker", label: "模型选择器", scope: "global", binding: "mod+k" },
+	{ id: "cycle-thinking", label: "切换思考级别", scope: "global", binding: "shift+tab" },
+	{ id: "toggle-sidebar", label: "开关会话侧栏", scope: "global", binding: "mod+b" },
+	{ id: "sessions-search", label: "搜索会话", scope: "global", binding: "mod+shift+f" },
 	// (The Alt+↑/↓/↵ session cycle was RETIRED, owner 2026-10-10: barely
 	// used, felt laggy. Session navigation lives IN the search now — ↑/↓
 	// walk the filtered list, Enter opens (first match when nothing
 	// walked) — see sidebar.tsx's search input.)
-	{ id: "jump-graph", label: "Graph view", scope: "global", binding: "mod+g" },
-	{ id: "new-session", label: "New session", scope: "global", binding: "mod+n" },
-	{ id: "rename-session", label: "Rename session", scope: "chat", binding: "f2" },
-	{ id: "toggle-user-thinking", label: "Toggle all your thinking", scope: "chat", binding: "mod+t" },
-	{ id: "toggle-why", label: "Toggle all Why", scope: "chat", binding: "mod+y" },
-	{ id: "toggle-agent-thinking", label: "Toggle all agent thinking", scope: "chat", binding: "" },
-	{ id: "toggle-question-thread", label: "Question · ask for a nudge (side thread)", scope: "chat", binding: "mod+j" },
+	{ id: "jump-graph", label: "图谱视图", scope: "global", binding: "mod+g" },
+	{ id: "new-session", label: "新建会话", scope: "global", binding: "mod+n" },
+	{ id: "rename-session", label: "重命名会话", scope: "chat", binding: "f2" },
+	{ id: "toggle-user-thinking", label: "开关你的全部思考", scope: "chat", binding: "mod+t" },
+	{ id: "toggle-why", label: "开关全部原因", scope: "chat", binding: "mod+y" },
+	{ id: "toggle-agent-thinking", label: "开关全部智能体思考", scope: "chat", binding: "" },
+	{ id: "toggle-question-thread", label: "提问 · 催一下回答（旁路对话）", scope: "chat", binding: "mod+j" },
 	// Mod+F is surface-scoped: graph node search and session text Find share
 	// one action/binding. Only the currently mounted surface listens.
-	{ id: "find", label: "Find", scope: "global", binding: "mod+f" },
-	{ id: "cheat-sheet", label: "Shortcut cheat sheet", scope: "global", binding: "?" },
+	{ id: "find", label: "查找", scope: "global", binding: "mod+f" },
+	{ id: "cheat-sheet", label: "快捷键速查表", scope: "global", binding: "?" },
 	// The question dock's row machine (wave B) — displayOnly: the dock owns
 	// the keys while a question is expanded; the registry never dispatches
 	// them, so bare arrows stay free everywhere else.
-	{ id: "question-focus", label: "Question · focus thinking ↔ rows", scope: "chat", binding: "tab", displayOnly: true },
+	{ id: "question-focus", label: "提问 · 焦点在思考 ↔ 选项行", scope: "chat", binding: "tab", displayOnly: true },
 	// (The model-menu entries — "walk results" ↑/↓, "pick result" ↵ — were
 	// REMOVED, owner 2026-10-10: obvious in-field menu navigation, never
 	// dispatched, never rebindable — not settings material. The menu's own
 	// arrow machine (menu-shell.tsx) is unchanged.)
-	{ id: "question-next-row", label: "Question · next row", scope: "chat", binding: "arrowdown", displayOnly: true },
-	{ id: "question-prev-row", label: "Question · previous row", scope: "chat", binding: "arrowup", displayOnly: true },
-	{ id: "question-pick-row", label: "Question · pick row", scope: "chat", binding: "space", displayOnly: true },
-	{ id: "question-submit", label: "Question · submit", scope: "chat", binding: "enter", displayOnly: true },
+	{ id: "question-next-row", label: "提问 · 下一行", scope: "chat", binding: "arrowdown", displayOnly: true },
+	{ id: "question-prev-row", label: "提问 · 上一行", scope: "chat", binding: "arrowup", displayOnly: true },
+	{ id: "question-pick-row", label: "提问 · 选中行", scope: "chat", binding: "space", displayOnly: true },
+	{ id: "question-submit", label: "提问 · 提交", scope: "chat", binding: "enter", displayOnly: true },
 ];
 
 export type KeymapAction = KeyAction | `plugin:${string}:${string}`;

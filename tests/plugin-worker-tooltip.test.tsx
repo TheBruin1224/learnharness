@@ -77,6 +77,7 @@ async function fixture(run: (f: {
 for (const presentation of ["collapsed", "card", "plain"] as const) {
 	it(`${presentation} worker outcome uses the application's delayed DOM tooltip without adding controls`, async () => fixture(async f => {
 		for (const status of ["succeeded", "failed", "cancelled", "interrupted"] as const) {
+			const statusLabel = { succeeded: "已完成", failed: "失败", cancelled: "已取消", interrupted: "已中断" }[status];
 			await f.render(<PluginWorkerResultSurface key={status} label="Example worker" status={status} presentation={presentation} text="Fixture result" />);
 			const header = document.querySelector<HTMLElement>('[data-testid="plugin-worker-header"]')!;
 			assert.equal(header.getAttribute("data-slot"), "tooltip-trigger");
@@ -91,9 +92,9 @@ for (const presentation of ["collapsed", "card", "plain"] as const) {
 			await f.advance(1);
 			const tooltip = document.querySelector('[role="tooltip"][data-slot="tooltip-content"]')!;
 			assert.ok(tooltip, "outcome is exposed in actual styled tooltip DOM, not only a title attribute");
-			assert.equal(tooltip.textContent, `Example worker: ${status}`);
+			assert.equal(tooltip.textContent, `Example worker: ${statusLabel}`);
 			assert.equal(header.getAttribute("aria-describedby"), tooltip.id);
-			assert.equal(header.querySelector(".sr-only")?.textContent, ` ${status}`);
+			assert.equal(header.querySelector(".sr-only")?.textContent, ` ${statusLabel}`);
 			if (presentation === "collapsed") assert.equal(document.querySelector("details")?.firstElementChild, header);
 			await f.pointer(header, "pointerout");
 			assert.equal(document.querySelector('[role="tooltip"]'), null);

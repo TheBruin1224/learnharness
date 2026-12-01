@@ -12,15 +12,15 @@ export class SourceDeletionError extends Error {
 }
 export interface SourceDeletionRequest { sourceIds: string[]; folderIds: string[]; deleteSessions: boolean }
 export function parseSourceDeletion(raw: unknown): SourceDeletionRequest {
-	if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new SourceDeletionError("Invalid source deletion request.");
+	if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new SourceDeletionError("来源删除请求无效。");
 	const r = raw as Record<string, unknown>;
 	const ids = (value: unknown) => {
-		if (!Array.isArray(value) || !value.every((id) => typeof id === "string" && id.length > 0)) throw new SourceDeletionError("Source and folder IDs must be arrays of non-empty strings.");
+		if (!Array.isArray(value) || !value.every((id) => typeof id === "string" && id.length > 0)) throw new SourceDeletionError("来源与文件夹 ID 必须是非空字符串数组。");
 		return [...new Set(value)] as string[];
 	};
-	if (typeof r.deleteSessions !== "boolean") throw new SourceDeletionError("Session deletion must be explicitly selected or declined.");
+	if (typeof r.deleteSessions !== "boolean") throw new SourceDeletionError("必须明确选择或拒绝删除会话。");
 	const result = { sourceIds: ids(r.sourceIds), folderIds: ids(r.folderIds), deleteSessions: r.deleteSessions };
-	if (!result.sourceIds.length && !result.folderIds.length) throw new SourceDeletionError("Select at least one source or folder.");
+	if (!result.sourceIds.length && !result.folderIds.length) throw new SourceDeletionError("请至少选择一个来源或文件夹。");
 	return result;
 }
 
@@ -31,7 +31,7 @@ export function deleteSources(raw: unknown): SourceDirectory & { graphRevision: 
 	const request = parseSourceDeletion(raw);
 	const directory = sourceDirectory.read(); // validate organization before any destructive write
 	const targets = directory.sources.filter((s) => request.sourceIds.includes(s.id));
-	if (targets.length && extractionStatuses().length) throw new SourceDeletionError("An extraction is running — try again when the activity dock drains.", 409, "extraction_running");
+	if (targets.length && extractionStatuses().length) throw new SourceDeletionError("提取任务正在进行——等活动面板清空后再试。", 409, "extraction_running");
 	if (request.deleteSessions) for (const entry of targets) if (entry.kind === "chat") {
 		const blocker = runningWorkBlocker(entry.id);
 		if (blocker) throw new SourceDeletionError(blocker.error, blocker.status, blocker.code);
@@ -69,7 +69,7 @@ export function deleteSources(raw: unknown): SourceDirectory & { graphRevision: 
 }
 
 function parseFolderDeletionScope(raw: unknown): FolderDeletionScope {
-	const invalid = () => new SourceDeletionError("A folder deletion must include the reviewed scope.", 400, "bad_folder_scope");
+	const invalid = () => new SourceDeletionError("文件夹删除必须带上确认过的范围。", 400, "bad_folder_scope");
 	if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw invalid();
 	const r = raw as Record<string, unknown>;
 	const ids = (value: unknown): string[] => {
@@ -82,20 +82,20 @@ function parseFolderDeletionScope(raw: unknown): FolderDeletionScope {
 
 function requireFolderDeletionScope(directory: SourceDirectory, folderId: string, expected: FolderDeletionScope) {
 	const actual = folderDeletionScope(directory, folderId);
-	if (!actual) throw new SourceDeletionError("This folder no longer exists.", 404, "not_found");
+	if (!actual) throw new SourceDeletionError("该文件夹已不存在。", 404, "not_found");
 	const equalIds = (a: string[], b: string[]) => a.length === b.length && a.every((id, i) => id === b[i]);
 	if (actual.parentId !== expected.parentId || !equalIds(actual.folderIds, expected.folderIds)
 		|| !equalIds(actual.chatIds, expected.chatIds) || !equalIds(actual.noteIds, expected.noteIds)) {
-		throw new SourceDeletionError("The folder changed. Nothing was deleted. Open Delete again to review its current contents.", 409, "folder_scope_changed");
+		throw new SourceDeletionError("文件夹已变化，未删除任何内容。请重新打开删除以确认当前内容。", 409, "folder_scope_changed");
 	}
 	return actual;
 }
 
 function blockedIn(title: string | null, code: string, error: string): SourceDeletionError {
-	const name = `“${title ?? "Untitled"}”`;
-	const message = code === "turn_in_flight" ? `A turn is running in ${name} — try again when it finishes`
-		: code === "jobs_running" ? `Background jobs are still running in ${name} — try again when they finish`
-		: code === "extraction_winding_down" ? `The extraction of ${name} is still winding down — try again in a moment`
+	const name = `“${title ?? "未命名"}”`;
+	const message = code === "turn_in_flight" ? `${name} 中有回合正在进行——等它结束后再试`
+		: code === "jobs_running" ? `${name} 中仍有后台任务在运行——等它们结束后再试`
+		: code === "extraction_winding_down" ? `${name} 的提取仍在收尾——请稍后再试`
 		: error;
 	return new SourceDeletionError(message, code === "extraction_winding_down" ? 503 : 409, code);
 }
@@ -114,7 +114,7 @@ function blockedIn(title: string | null, code: string, error: string): SourceDel
  * unchanged.
  */
 export async function deleteFolderWithSessions(folderId: string, mode: ChatDeleteMode, rawScope: unknown): Promise<SourceDirectory & { graphRevision: number; deletedChatIds: string[] }> {
-	if (mode !== "preserve-graph" && mode !== "delete-nodes") throw new SourceDeletionError('mode must be "preserve-graph" or "delete-nodes"', 400, "bad_mode");
+	if (mode !== "preserve-graph" && mode !== "delete-nodes") throw new SourceDeletionError('mode 必须是 "preserve-graph" 或 "delete-nodes"', 400, "bad_mode");
 	const expected = parseFolderDeletionScope(rawScope);
 	const initial = sourceDirectory.read();
 	const before = requireFolderDeletionScope(initial, folderId, expected);

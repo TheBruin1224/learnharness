@@ -37,7 +37,7 @@ export function createPluginDocumentConverter(deps: { convertPdf?: typeof conver
 					throw new PluginHostError(400, "Upload exactly one file in the file field.");
 				}
 				const file = entry[1];
-				if (file.size > MAX_DOCUMENT_FILE_BYTES) throw new PluginHostError(413, "Too big. Max 25 MiB.");
+				if (file.size > MAX_DOCUMENT_FILE_BYTES) throw new PluginHostError(413, "文件过大，最多 25 MiB。");
 				const bytes = new Uint8Array(await file.arrayBuffer());
 				signal.throwIfAborted();
 				let markdown: string;

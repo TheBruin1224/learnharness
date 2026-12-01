@@ -49,7 +49,7 @@ if(scope.square(3)!==9){console.error('Expected 9');process.exitCode=1;}else con
   const unavailable = readTestResult(await processSubmission({ ...context, input: { ...input, payload: { ...payload, tests: { ...payload.tests, program: "coding-practice-missing-program-fixture" } } } }));
   assert.equal(unavailable?.status, "error");
   assert.equal(unavailable?.exitCode, null);
-  assert.match(unavailable!.message!, /launch/i);
+  assert.match(unavailable!.message!, /无法启动/);
   const pending = Promise.resolve(processSubmission({ ...context, input: { ...input, payload: { ...payload, tests: { ...payload.tests, code: "setInterval(()=>{},1000);" } } } }));
   const timer = setTimeout(() => controller.abort(), 100);
   try { await assert.rejects(pending, { name: "AbortError" }); }

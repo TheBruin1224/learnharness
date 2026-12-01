@@ -19,7 +19,7 @@ export async function GET() {
 	const key = keyValue("DEEPGRAM_API_KEY");
 	if (!key) {
 		return Response.json(
-			{ message: "No DEEPGRAM_API_KEY — add it to auth.json (desktop) or .env.local (dev)." },
+			{ message: "缺少 DEEPGRAM_API_KEY——请将其加入 auth.json（桌面版）或 .env.local（开发模式）。" },
 			{ status: 503 },
 		);
 	}
@@ -33,16 +33,16 @@ export async function GET() {
 		if (!res.ok) {
 			const detail = await res.text();
 			return Response.json(
-				{ message: `Deepgram token grant failed (${res.status}): ${detail.slice(0, 200)}` },
+				{ message: `Deepgram 令牌授权失败（${res.status}）：${detail.slice(0, 200)}` },
 				{ status: 502 },
 			);
 		}
 		const data = (await res.json()) as { access_token?: string };
 		if (!data.access_token) {
-			return Response.json({ message: "Deepgram grant returned no token" }, { status: 502 });
+			return Response.json({ message: "Deepgram 授权未返回令牌" }, { status: 502 });
 		}
 		return Response.json({ token: data.access_token });
 	} catch {
-		return Response.json({ message: "Deepgram unreachable" }, { status: 502 });
+		return Response.json({ message: "无法连接 Deepgram" }, { status: 502 });
 	}
 }

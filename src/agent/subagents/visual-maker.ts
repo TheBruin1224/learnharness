@@ -557,7 +557,7 @@ async function streamOnce(
 				err.name = "AbortError";
 				throw err;
 			}
-			throw new Error(event.error.errorMessage ?? "the model call failed");
+			throw new Error(event.error.errorMessage ?? "模型调用失败。");
 		}
 	}
 	throw new Error("the model stream ended without a result");

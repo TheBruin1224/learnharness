@@ -524,7 +524,7 @@ describe("append-only main-request delivery", () => {
 		assert.equal(saved.messages.filter((message) => message.role === "custom" && message.customType === "side-question").length, 0);
 		assert.equal(saved.messages.filter((message) => message.role === "toolResult" && message.toolCallId === "check").length, 1);
 		const failure = saved.messages.at(-1)!;
-		assert.equal(failure.role, "assistant"); if (failure.role === "assistant") assert.match(failure.errorMessage!, /context budget.*Retry.*larger context window/);
+		assert.equal(failure.role, "assistant"); if (failure.role === "assistant") assert.match(failure.errorMessage!, /上下文预算.*重试.*上下文窗口/);
 		assert.equal(retryDrops(saved.messages).size, 1);
 		assert.equal(sideConversationEntries(saved).length, threads.length * 2, "refusal consumes no delivery watermarks");
 	});

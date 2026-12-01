@@ -81,7 +81,7 @@ describe("blocks start at their Start expanded setting", () => {
 		for (const [setting, open] of [[undefined, false], [{ why: false }, false], [{ why: true }, true]] as const) {
 			const html = ssr(setting, <AnsweredCard answer={quizAnswer("Mercury orbits innermost.")} />);
 			assert.equal(html.includes("Mercury orbits innermost."), open, JSON.stringify(setting));
-			assert.equal(html.includes("Hide why"), open);
+			assert.equal(html.includes("隐藏原因"), open);
 		}
 	});
 
@@ -131,7 +131,7 @@ describe("keyboard toggles and setting changes", () => {
 	it("Toggle all Why opens every card; each card's own Why button still works", async () => {
 		const cards = (count: number) => Array.from({ length: count }, (_, i) => <AnsweredCard key={i} answer={quizAnswer(`Reason ${i}.`)} />);
 		const view = await mount({ why: false }, cards(2));
-		const shown = () => [...view.host.querySelectorAll('[data-testid="tucked-explanation"]')].map((card) => card.textContent?.includes("Why: ") ?? false);
+		const shown = () => [...view.host.querySelectorAll('[data-testid="tucked-explanation"]')].map((card) => card.textContent?.includes("原因：") ?? false);
 		const click = (i: number) => act(async () => view.host.querySelectorAll<HTMLButtonElement>('[data-testid="tucked-explanation"] > button')[i]!.click());
 		try {
 			assert.deepEqual(shown(), [false, false]);

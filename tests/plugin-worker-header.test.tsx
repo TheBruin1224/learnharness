@@ -12,6 +12,7 @@ import { buildSubagentSteer, projectView } from "../src/core/index.ts";
 for (const status of ["succeeded", "failed", "cancelled", "interrupted"] as const) {
 	for (const presentation of ["collapsed", "card", "plain"] as const) {
 		it(`${presentation} ${status} result shows only its native outcome icon and worker label, with accessible status`, () => {
+			const statusLabel = { succeeded: "已完成", failed: "失败", cancelled: "已取消", interrupted: "已中断" }[status];
 			const html = renderToStaticMarkup(<PluginWorkerResultSurface label="Example worker" status={status} presentation={presentation} text="Readable result" />);
 			const { document } = parseHTML(html);
 			const header = document.querySelector('[data-testid="plugin-worker-header"]')!;
@@ -21,8 +22,8 @@ for (const status of ["succeeded", "failed", "cancelled", "interrupted"] as cons
 			assert.equal(header.getAttribute("data-slot"), "tooltip-trigger");
 			assert.equal(header.getAttribute("tabindex"), null, "Hint does not add a focus stop");
 			assert.equal(header.querySelector("button"), null);
-			assert.equal(header.querySelector(".sr-only")?.textContent, ` ${status}`);
-			assert.equal(header.textContent, `Example worker ${status}`);
+			assert.equal(header.querySelector(".sr-only")?.textContent, ` ${statusLabel}`);
+			assert.equal(header.textContent, `Example worker ${statusLabel}`);
 			const visibleHeader = header.cloneNode(true) as HTMLElement;
 			visibleHeader.querySelectorAll(".sr-only").forEach(node => node.remove());
 			assert.equal(visibleHeader.textContent, "Example worker", "no generic prefix or written status in the visible heading");
@@ -56,7 +57,7 @@ it("shared native brief disclosure retains its default check and view/hide wordi
 	const html = renderToStaticMarkup(<WorkerResultDetails heading="Native brief">Full brief</WorkerResultDetails>);
 	const { document } = parseHTML(html);
 	const summary = document.querySelector("summary")!;
-	assert.equal(summary.textContent, "Native briefview briefhide brief");
+	assert.equal(summary.textContent, "Native brief查看简报隐藏简报");
 	assert.ok(summary.querySelector(".lucide-check"));
 	assert.equal(summary.querySelector(".lucide-chevron-right"), null);
 	assert.equal(summary.getAttribute("title"), null);
@@ -70,13 +71,13 @@ it("native Research and PDF completion callers keep their captions and brief dis
 			marker: buildSubagentSteer({ id: "research-fixture", kind: "research", toolCallId: "research-call" }, {
 				brief: "Synthetic research brief.", sources: [{ title: "Fixture", url: "https://example.invalid/source" }],
 			}),
-			testId: "research-complete-badge", caption: "Researchcomplete· 1 sourcesview briefhide brief",
+			testId: "research-complete-badge", caption: "调研已完成· 1 个来源查看简报隐藏简报",
 		},
 		{
 			marker: buildSubagentSteer({ id: "pdf-fixture", kind: "pdf", toolCallId: "pdf-call" }, {
 				path: "/fixture/example.pdf", question: "Fixture question", brief: "Synthetic PDF brief.", pagesRead: [1], pagesConsulted: [1],
 			}),
-			testId: "pdf-complete-badge", caption: "PDFreading complete· read 1 pageview briefhide brief",
+			testId: "pdf-complete-badge", caption: "PDF阅读完成· 已读 1 页查看简报隐藏简报",
 		},
 	];
 	for (const { marker, testId, caption } of cases) {

@@ -70,8 +70,8 @@ export function resolvePluginShortcuts(candidates: readonly PluginShortcutCandid
 		const binding = user ? overrides[candidate.id] : candidate.shortcut.defaultBinding ?? "";
 		const base = { ...candidate, binding: typeof binding === "string" ? binding : "", source: user ? "user" as const : "default" as const };
 		if (binding === "") return { ...base, status: "unbound" };
-		if (!isPluginShortcutBinding(binding)) return { ...base, status: "invalid", reason: "Not an allowed plugin action shortcut" };
-		if (core.has(binding)) return { ...base, status: "conflict", reason: `Conflicts with core shortcut: ${core.get(binding)}` };
+		if (!isPluginShortcutBinding(binding)) return { ...base, status: "invalid", reason: "不是允许的插件操作快捷键" };
+		if (core.has(binding)) return { ...base, status: "conflict", reason: `与核心快捷键冲突：${core.get(binding)}` };
 		return { ...base, status: "active" };
 	});
 	for (const row of rows) {

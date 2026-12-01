@@ -92,6 +92,12 @@ export interface ActivityFeed {
 
 const EMPTY_FEED: ActivityFeed = { jobs: [], pluginWorkers: [], extractions: [] };
 
+/** Plugin-worker status → display words; the wire value stays raw. */
+const PLUGIN_STATUS_LABELS: Record<string, string> = {
+	queued: "排队中",
+	running: "运行中",
+};
+
 // ─── The activity feed (composition root: the root layout) ───────────────────
 
 const ActivityContext = createContext<{ feed: ActivityFeed; refresh: () => void }>({
@@ -237,7 +243,7 @@ export function toBlobs(feed: ActivityFeed): ActivityBlob[] {
 			id: job.id,
 			process: "job",
 			jobKind: job.kind,
-			title: job.kind === "plugin" ? job.plugin?.label || job.plugin?.toolName || "Plugin worker" : job.title,
+			title: job.kind === "plugin" ? job.plugin?.label || job.plugin?.toolName || "插件任务" : job.title,
 			chatId: job.chatId,
 			startedAt: Date.parse(job.createdAt) || 0,
 			cost: job.costUsd ?? null,
@@ -249,9 +255,9 @@ export function toBlobs(feed: ActivityFeed): ActivityBlob[] {
 			// 66dbea9): a pinned model whose key is gone reads as the key
 			// being needed, same quiet tone.
 			activity: isModelsRefusal(job.error)
-				? "needs model setup"
+				? "需要先配置模型"
 				: isProviderKeyRefusal(job.error)
-					? "needs a provider key"
+					? "需要提供商密钥"
 					: (job.activity ?? ""),
 			model: usage?.model,
 			steps: usage?.steps,
@@ -266,7 +272,7 @@ export function toBlobs(feed: ActivityFeed): ActivityBlob[] {
 			context: task.contextLimit !== null && last?.inputTokens !== undefined
 				? { used: last.inputTokens + (last.outputTokens ?? 0) + (last.cacheReadTokens ?? 0) + (last.cacheWriteTokens ?? 0), limit: task.contextLimit }
 				: null,
-			activity: task.activity ?? task.status,
+			activity: task.activity ?? PLUGIN_STATUS_LABELS[task.status] ?? task.status,
 			model: task.usage?.model ?? `${task.model.provider}:${task.model.id}`,
 			steps: task.usage?.steps,
 		});
@@ -316,6 +322,16 @@ const KIND_ICON: Record<JobKind, typeof SearchIcon> = {
 	visual: PenToolIcon,
 	pdf: FileTextIcon, // sources v0 — type-forced entry (JobKind grew "pdf")
 	plugin: BotIcon,
+};
+
+/** Extraction phase enums → display words; unknown phases pass through. */
+const EXTRACTION_PHASE_LABELS: Record<string, string> = {
+	queued: "排队中",
+	running: "运行中",
+	extracting: "提取中",
+	auditing: "审计中",
+	merging: "合并中",
+	embedding: "向量化中",
 };
 
 /** Abort states per blob id: pending (fired) / failed (backend absent). */
@@ -380,9 +396,9 @@ export function ActivitySection({ feed: feedProp }: { feed?: ActivityFeed }) {
 		<section data-testid="activity-section" className="border-t border-border px-3 pb-3 pt-2">
 			<div className="mb-1 flex items-center gap-1.5 text-xs uppercase tracking-widest text-muted-foreground/70">
 				<ActivityIcon className="size-3" />
-				Background agents
+				后台智能体
 				{blobs.length > 0 && (
-					<span className="ml-auto tabular-nums" data-testid="activity-total-cost" title="Total running cost (inferred)">
+					<span className="ml-auto tabular-nums" data-testid="activity-total-cost" title="总运行成本（估算）">
 						{planCostLabel(totalCost, subscriptionLabels(blobs.map((blob) => blob.model)))}
 				</span>
 				)}
@@ -425,18 +441,18 @@ function ActivityBlobRow({
 	const Icon = blob.process === "extraction" ? WaypointsIcon : (blob.jobKind && KIND_ICON[blob.jobKind]) || BotIcon;
 	const label =
 		blob.process === "extraction"
-			? `Extraction — ${blob.phase ?? "running"}`
+			? `提取 — ${EXTRACTION_PHASE_LABELS[blob.phase ?? "running"] ?? blob.phase}`
 			: blob.jobKind === "research"
-				? "Researcher"
+				? "调研"
 				: blob.jobKind === "demo"
-					? "Demo builder"
+					? "演示构建"
 					: blob.jobKind === "visual"
-						? "Figure maker"
+						? "绘图"
 						: blob.jobKind === "pdf"
-							? "PDF reader"
+							? "PDF 阅读"
 							: blob.jobKind === "plugin"
-								? "Plugin worker"
-								: "Sub-agent";
+								? "插件任务"
+								: "子智能体";
 	return (
 		<div
 			data-testid={`activity-blob-${blob.process}`}
@@ -476,8 +492,8 @@ function ActivityBlobRow({
 					data-testid="activity-abort"
 					onClick={onAbort}
 					disabled={abortState !== undefined}
-					title={abortState === "failed" ? "Abort failed — try again" : "End this background process"}
-					aria-label={`End ${label} in ${blob.title}`}
+					title={abortState === "failed" ? "终止失败——请重试" : "结束此后台进程"}
+					aria-label={`结束 ${blob.title}（${label}）`}
 					className="absolute right-1 top-1/2 -translate-y-1/2 rounded-md p-1 text-muted-foreground/70 transition-colors hover:bg-destructive/10 hover:text-destructive disabled:opacity-50"
 				>
 					<SquareIcon className="size-3" />
@@ -499,13 +515,13 @@ function ActivityBlobRow({
 					<div className="flex flex-col gap-1 text-muted-foreground">
 						{blob.activity && <div className="break-words">{blob.activity}</div>}
 						<div className="flex justify-between gap-2">
-							<span>Cost</span>
+							<span>成本</span>
 							<span className="tabular-nums text-card-foreground">
 								{planCostLabel(blob.cost, subscriptionLabel(blob.model))}
 							</span>
 						</div>
 						<div className="flex justify-between gap-2">
-							<span>Context</span>
+							<span>上下文</span>
 							<span className="tabular-nums text-card-foreground" data-testid="activity-blob-context">
 								{blob.context === null
 									? "—"
@@ -514,25 +530,25 @@ function ActivityBlobRow({
 						</div>
 						{blob.model && (
 							<div className="flex justify-between gap-2">
-								<span>Model</span>
+								<span>模型</span>
 								<span className="truncate text-card-foreground">{blob.model}</span>
 							</div>
 						)}
 						{blob.steps !== undefined && (
 							<div className="flex justify-between gap-2">
-								<span>Steps</span>
+								<span>步数</span>
 								<span className="tabular-nums text-card-foreground">{blob.steps}</span>
 							</div>
 						)}
 						{blob.chatId && (
 							<a href={`/chat/${blob.chatId}`} className="text-primary hover:underline">
-								Open session →
+								打开会话 →
 							</a>
 						)}
 					</div>
 					<div className="mt-2 text-muted-foreground/80">
-					{abortState === "failed" && "Abort failed — try again"}
-					{abortState === "pending" && "Stopping…"}
+					{abortState === "failed" && "终止失败——请重试"}
+					{abortState === "pending" && "正在停止…"}
 				</div>
 				</div>
 			)}

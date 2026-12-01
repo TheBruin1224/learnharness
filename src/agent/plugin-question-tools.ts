@@ -6,7 +6,9 @@ import {
 	type PluginQuestionGradingContext, type JsonValue,
 } from "../core/plugin-questions.ts";
 import { newMessageId } from "../core/native-messages.ts";
+import { ONE_POSE_PER_TURN_LINE } from "../core/teaching-cadence.ts";
 import { invalidInputResult, questionResult } from "./tool-execute.ts";
+import type { PluginTeachCadence } from "./tools.ts";
 
 /** Heterogeneous host registry: schemas are validated dynamically before these callbacks run.
  * TypeBox's Static<any> is unknown, so erase the callback payload explicitly, not the public SDK generic. */
@@ -43,12 +45,17 @@ export class PluginQuestionLedger {
 	readonly tools: AgentTool<any>[];
 
 	constructor(contributions: readonly NativePluginQuestionContribution[], private readonly chatId: string,
-		private readonly nodeExists?: (nodeId: string) => boolean) {
-		this.tools = contributions.map(contribution => {
+		private readonly nodeExists?: (nodeId: string) => boolean, private readonly cadence?: PluginTeachCadence) {
+		this.tools = contributions.flatMap(contribution => {
 			const { definition, variant } = contribution;
 			const spec = definition[variant]!;
+			// Registry gate (review 2026-12-01): an unarmed onDemand turn
+			// registers NO teach variants — plugin parity with the native
+			// quizzing tools' structural gate. Probe variants stay always-on
+			// (the prober's assessment is cadence-exempt by doctrine).
+			if (variant === "teach" && this.cadence && !this.cadence.armed) return [];
 			this.definitions.set(spec.toolName, contribution);
-			return {
+			return [{
 				name: spec.toolName, label: definition.label, description: spec.description,
 				parameters: createPluginQuestionParameters(definition, variant), executionMode: "sequential" as const,
 				execute: async (toolCallId: string, input: unknown, signal?: AbortSignal) => {
@@ -61,13 +68,22 @@ export class PluginQuestionLedger {
 					if (!accepted.ok) return invalidInputResult(spec.toolName, accepted.problems);
 					if (variant === "teach" && (!accepted.value.nodeId || !this.nodeExists?.(accepted.value.nodeId)))
 						return invalidInputResult(spec.toolName, ["nodeId must identify a live node in this session's plan map."]);
+					// The shared cadence constraints (review 2026-12-01): the
+					// same one-pose latch and chapter rules the native teach
+					// tools enforce — one latch, every question type.
+					if (variant === "teach" && this.cadence) {
+						if (this.cadence.turn.poseSpent()) return invalidInputResult(spec.toolName, [ONE_POSE_PER_TURN_LINE]);
+						const problems = this.cadence.problemsFor(String(accepted.value.nodeId));
+						if (problems.length > 0) return invalidInputResult(spec.toolName, problems);
+					}
 					contribution.requireActive();
 					call.epoch.poses.set(call.index, { questionId: crypto.randomUUID(), input: accepted.value, contribution });
+					if (variant === "teach" && this.cadence) this.cadence.turn.spendPose();
 					const ack = { ...questionResult(), details: {} };
 					this.acknowledgments.add(ack.details);
 					return ack;
 				},
-			};
+			}];
 		});
 	}
 
