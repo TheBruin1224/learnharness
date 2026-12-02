@@ -1,9 +1,9 @@
-"""Assemble the zh-0.7.5 runtime from the official unpacked release + the fork build.
+"""Assemble the zh-0.7.6 runtime from the official unpacked release + the fork build.
 
 Additive only: the official unpacked tree and every existing runtime stay untouched.
   1. copytree official LearnHarness -> destination (symlinks preserved)
   2. rewrite dest app.asar: swap in the fork's electron/{main,chatgpt,subscriptions}.cjs
-     (with the updater gate disabled per the r4 ruling), stamp package.json 0.7.5
+     (with the updater gate disabled per the r4 ruling), stamp package.json 0.7.6
   3. replace dest resources/server/standalone with the fresh .next/standalone
 Usage: python3 repack_r5.py DEST_DIR
 """
@@ -23,7 +23,7 @@ main_src = (fork / "electron/main.cjs").read_text()
 assert main_src.count("if (!app.isPackaged) {") == 1, "updater gate anchor must occur exactly once"
 main_body = main_src.replace(
 	"if (!app.isPackaged) {",
-	"if (true) { // Local fork distribution (0.7.5): updater intentionally disabled.",
+	"if (true) { // Local fork distribution (0.7.6): updater intentionally disabled.",
 ).encode()
 SWAPS = {
 	"electron/main.cjs": main_body,
@@ -49,7 +49,7 @@ def transform(name, body):
 	if name == "package.json":  # the ASAR's pruned package.json: version stamp only
 		s = body.decode()
 		assert s.count('"version": "0.7.0"') == 1, "asar package.json version anchor"
-		return s.replace('"version": "0.7.0"', '"version": "0.7.5"').encode()
+		return s.replace('"version": "0.7.0"', '"version": "0.7.6"').encode()
 	return body
 
 def visit(node, prefix=""):
@@ -90,7 +90,7 @@ shutil.rmtree(server_dest)
 shutil.copytree(fork / ".next/standalone", server_dest, symlinks=True)
 
 (dest / "zh-build.json").write_text(json.dumps({
-	"baseVersion": "0.7.5",
+	"baseVersion": "0.7.6",
 	"source": "fork ebddde2 (source-level zh + teaching cadence), built from source-review",
 	"changed": changed,
 	"autoUpdate": False,
