@@ -32,9 +32,14 @@
  *   arming        — a Next-chapter / Quiz-me click is a plain USER message
  *                  with canonical text (the HANDOFF_TEXT discipline: one
  *                  single-sourced string the model reads naturally). A
- *                  Quiz-me click is "unconsumed" while it postdates the
- *                  last SUCCESSFUL pose — the next successful pose consumes
- *                  it; failures keep it live for the retry.
+ *                  check is "unconsumed" while it postdates the last
+ *                  SUCCESSFUL pose — the next successful pose consumes
+ *                  it; failures keep it live for the retry WITHIN that
+ *                  request. It does not hang: any later user message that
+ *                  is not itself a request cancels it (the conversation
+ *                  moved on; 2026-12-02 ruling). Verbal requests (「给我
+ *                  出道题」类, guarded natural-language detection) arm the
+ *                  same way as the button.
  *
  * Pure over LhMessage[] — server (tool validation, registry gating) and
  * tests share one seam. The markers are teaching-session affordances; the
@@ -55,6 +60,55 @@ export const ADVANCE_CHAPTER_TEXT = "Move on to the next chapter now.";
 /** The Quiz-me click's model-facing text — armed turns read it as the
  *  learner asking for a check on what was just taught. */
 export const QUIZ_ME_TEXT = "Quiz me on what you just taught.";
+
+/** Verbal quiz requests (owner rulings 2026-12-02, relayed ×3): the
+ *  learner asking in his own words — 「给我出道题」「我想练一下刚讲的陀螺仪」
+ *  — arms a check exactly like the button click.
+ *
+ *  Detection is START-ANCHORED and deliberately conservative (round-3
+ *  acceptance: substring containment misfires on real speech — 「每次都要
+ *  考我就很烦」「别讲完又用选择卡来考我」 are complaints, not requests; no
+ *  negation-list patching can fix containment). The rule:
+ *  - short message (a request is short), and
+ *  - the request verb sits in the LEADING span (requests lead; complaints,
+ *    why-questions, meta-mentions and "later" place it mid-sentence), and
+ *  - no disqualifier cue anywhere (negation, meta-question, 待会/再考,
+ *    annoyance).
+ *  Anything ambiguous fails toward TEACHING (听讲优先) — the miss is cheap
+ *  (the 考考我 button is the exact channel; the doctrine appendix says the
+ *  same), a false arm is the failure onDemand exists to prevent. */
+const QUIZ_REQUEST_LEAD_KEYWORDS = [
+	"考考我", "考我一下", "考我", "测测我", "出道题", "出几道题", "出一题", "来道题",
+	"来一题", "来个题", "来道练习", "我想练", "我要练", "给我出", "给我练",
+	"quizme", "testme",
+];
+const QUIZ_REQUEST_DISQUALIFIERS = [
+	"不想", "别", "先别", "不用", "算了", "什么意思", "啥意思", "意思是",
+	"待会", "等会", "再考", "讨厌", "烦",
+];
+
+export function isVerbalQuizRequestText(text: string): boolean {
+	const cleaned = text
+		.trim()
+		.replace(/^[「'"“‘（(【\s]+/, "")
+		.replace(/[\s，。！？!?.,'"」’”]+$/g, "");
+	if (cleaned.length === 0 || cleaned.length > 60) return false;
+	const normalized = cleaned.toLowerCase().replace(/\s+/g, "");
+	if (QUIZ_REQUEST_DISQUALIFIERS.some((cue) => normalized.includes(cue))) return false;
+	return QUIZ_REQUEST_LEAD_KEYWORDS.some((keyword) => normalized.startsWith(keyword.replace(/\s+/g, "")));
+}
+
+function isQuizRequestMessage(message: LhMessage): boolean {
+	if (!isMarkerMessage(message, QUIZ_ME_TEXT)) {
+		if ((message as { role?: string }).role !== "user") return false;
+		const content = (message as { content?: unknown }).content;
+		if (typeof content === "string") return isVerbalQuizRequestText(content);
+		if (!Array.isArray(content) || content.length === 0) return false;
+		const first = content[0] as { type?: string; text?: unknown };
+		return first.type === "text" && typeof first.text === "string" && isVerbalQuizRequestText(first.text);
+	}
+	return true;
+}
 
 /** The chapter-end declaration tool (chapterEnd cadence, review round
  *  2026-12-01): the teacher's EXPLICIT event that a plan node's steps are
@@ -162,8 +216,19 @@ export function scanTeachingCadence(
 		if (isAdvanceChapterMessage(message)) {
 			advanceIndex = index;
 			chapterRun += 1; // the click IS the switch — one chapter per click
-		} else if (isQuizMeMessage(message)) {
+		} else if (isQuizRequestMessage(message)) {
+			// The button click OR a verbal 「给我出道题」-class request — same
+			// arming, same one-pose consumption.
 			quizMeIndex = index;
+		} else if ((message as { role?: string }).role === "user") {
+			// An unconsumed request does NOT hang into the future (owner
+			// ruling 2026-12-02, relayed): the moment it names is the NEXT
+			// response. Any later user message that is not itself a request
+			// — a concept question, a withdrawal like 「先别考」 — means the
+			// conversation moved on; the old arming dies here. The request's
+			// OWN turn keeps its technical retry (the registry/latch were
+			// fixed at that request's build; the refusal ledger still rules).
+			quizMeIndex = -1;
 		}
 		if ((message as { role?: string }).role !== "assistant") continue;
 		const content = (message as { content?: unknown }).content;

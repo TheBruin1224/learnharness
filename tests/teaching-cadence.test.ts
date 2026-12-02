@@ -853,3 +853,65 @@ describe("teachingCadencePrompt: the model-facing appendix", () => {
 		assert.ok(prompt.includes("\n\n---\n\n"));
 	});
 });
+
+describe("onDemand verbal arming + the 陀螺偏 regression (owner 2026-12-02, relayed ×2)", () => {
+	const CONCEPT_QUESTION = "陀螺偏又是什么传感器。我好想对传感器不是很了解。";
+
+	it("a concept question NEVER arms — the unarmed scan is the structural half of the fix", () => {
+		const scan = scanTeachingCadence(tree, [newUserMessage(CONCEPT_QUESTION)]);
+		assert.equal(scan.quizMeIndex, -1, "no marker, no verbal request → unarmed");
+		assert.equal(quizMeArmed(scan), false);
+	});
+
+	it("natural phrasing arms — 照抄口令 is NOT required (acceptance round 2)", () => {
+		for (const text of ["给我出道题", "我想练一下刚讲的陀螺仪", " 考考我 ", "Quiz me!", "出道题", "来一题吧"]) {
+			const scan = scanTeachingCadence(tree, [newUserMessage(text)]);
+			assert.equal(quizMeArmed(scan), true, `「${text}」 should arm`);
+		}
+	});
+
+	it("round-3 REAL-USER counterexamples never arm — complaints/why/meta/later are not requests", () => {
+		for (const text of [
+			"每次chat他都要考我就很烦",
+			"别讲完又用选择卡或者文字反问来考我",
+			"你为什么每次都要考我？我还有疑问。",
+			"先给我讲明白，再考我",
+			"待会再考我",
+			"我不想练",
+			"“出道题”是什么意思",
+			CONCEPT_QUESTION,
+		]) {
+			const scan = scanTeachingCadence(tree, [newUserMessage(text)]);
+			assert.equal(quizMeArmed(scan), false, `「${text}」 must not arm`);
+		}
+	});
+
+	it("an unconsumed request does NOT hang: any later non-request user message cancels it", () => {
+		const withdrawal = scanTeachingCadence(tree, [newUserMessage("出道题"), newUserMessage("先别考，我对陀螺偏还有疑问")]);
+		assert.equal(quizMeArmed(withdrawal), false, "「先别考」 resumes teaching; the old request is gone");
+		const movedOn = scanTeachingCadence(tree, [newUserMessage("出道题"), newUserMessage("对了，地图那边我还想再问问")]);
+		assert.equal(quizMeArmed(movedOn), false);
+		// …but the request's OWN turn keeps the technical retry (refusal ≠ cancel).
+		const sameTurnRetry = scanTeachingCadence(tree, [newUserMessage("出道题"), quizzingMsg("m1", "expressions"), refusalMsg("c_m1")]);
+		assert.equal(quizMeArmed(sameTurnRetry), true);
+	});
+
+	it("ONE request buys ONE check: a posed check consumes the arming", () => {
+		const armed = scanTeachingCadence(tree, [newUserMessage("出道题"), quizzingMsg("m1", "arith")]);
+		assert.equal(quizMeArmed(armed), false, "the successful pose consumed the request");
+	});
+
+	it("the appendix names natural triggers, forbids the ask-card vehicle, suspends the per-step cycle, and teaches the conservative bias", () => {
+		const prompt = teachingCadencePrompt("teacher", ON_DEMAND);
+		assert.match(prompt, /考考我/);
+		assert.match(prompt, /给我出道题/);
+		assert.match(prompt, /he never needs an incantation/);
+		assert.match(prompt, /clearly points at NOW/);
+		assert.match(prompt, /TEACH FIRST/);
+		assert.match(prompt, /ask_user_question choice-card used as a test/);
+		assert.match(prompt, /SUSPENDS the per-step predict/);
+		assert.match(prompt, /ONE armed request buys exactly ONE check/);
+		assert.match(prompt, /先别考/);
+		assert.match(prompt, /待会再考/);
+	});
+});

@@ -226,10 +226,22 @@ export function teachingCadencePrompt(kind: AgentKind, teaching?: TeachingCadenc
 	if (teaching.quizFrequency === "onDemand") {
 		parts.push(
 			"## Checks — on demand\n\n" +
-			"Do not quiz on your own. Teach in motivated steps without graded checks; answer what the learner " +
-			"asks in plain prose. Only when the learner asks to be quizzed, pose exactly ONE quizzing question " +
-			"(native or plugin) on the node you just taught — a refused attempt may be retried in the same turn, " +
-			"but once one check is posed, resume teaching until the learner asks again.",
+			"The learner decides when a check happens. It is armed ONLY by the 考考我 button or a natural " +
+			"request that clearly points at NOW (「给我出道题」「我想练一下刚讲的陀螺仪」 — he never needs an " +
+			"incantation) — and ONE armed request buys exactly ONE check on the current chapter's node. A " +
+			"message that only MENTIONS checking — a complaint (「每次都要考我很烦」), a why-question, " +
+			"「先别考」「待会再考」, quoting the phrase — is NOT a request: when ambiguous, TEACH FIRST. Any " +
+			"later message of his that is not itself a request ends a pending arming; teach what he asks " +
+			"instead. A refused attempt may be retried within that same request's turn; a successful pose " +
+			"ends it.\n\n" +
+			"When he asks a concept question, follows a why, or wants to keep listening, that is NOT a check " +
+			"request: teach or answer it fully, then stop naturally and let him choose the next step. While " +
+			"unarmed, do NOT check him by any vehicle — no quiz, no ask_user_question choice-card used as a " +
+			"test, no guess-first or recite-it-back challenge embedded in your prose. Genuinely clarifying " +
+			"WHAT he is asking about (real ambiguity) is still dialogue and stays fine.\n\n" +
+			"This cadence SUSPENDS the per-step predict → check cycle for this session: teach in motivated " +
+			"steps without prediction gates or end-of-step checks. Understanding-building dialogue is " +
+			"welcome; anything that looks like a graded checkpoint waits for his request.",
 		);
 	}
 	return parts.join("\n\n---\n\n");
