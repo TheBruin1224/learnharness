@@ -59,7 +59,7 @@ import { refreshRemoteModelCatalog, useModelCatalog } from "@/components/model-c
 import type { ModelCatalogRefreshOutcome } from "@/src/core";
 import { Hint } from "@/components/ui/hint";
 import { Button } from "@/components/ui/button";
-import { PromptSegmentDialog, type PromptDeleteOutcome, type PromptSaveOutcome } from "./prompt-segment-dialog";
+import { PromptSegmentDialog, type PromptCreateOutcome, type PromptDeleteOutcome, type PromptSaveOutcome, type PromptAgentChoice } from "./prompt-segment-dialog";
 import { PromptSegmentRow, promptSegmentName } from "./prompt-segment-row";
 import type React from "react";
 import {
@@ -134,6 +134,8 @@ interface SegmentInfo {
 	overrideText: string | null;
 	enabled: boolean;
 	shared: boolean;
+	/** A user-authored skill (custom segment): no default version exists. */
+	custom?: boolean;
 }
 
 type PromptView = Record<"teacher" | "prober" | "practice", SegmentInfo[]>;
@@ -430,7 +432,12 @@ export function AgentSection({
 	const promptRead = useRef<AbortController | null>(null);
 	const latestAgent = useRef(agent);
 	latestAgent.current = agent;
-	const [openSegment, setOpenSegment] = useState<{ info: SegmentInfo; mode: "view" | "edit"; row: HTMLElement } | null>(null);
+	const [openSegment, setOpenSegment] = useState<
+		| { info: SegmentInfo; mode: "view" | "edit"; row: HTMLElement }
+		| { mode: "create"; row: HTMLElement }
+		| null
+	>(null);
+	const addSkillButton = useRef<HTMLButtonElement>(null);
 	const [switchPending, setSwitchPending] = useState(false);
 	const switchingPrompt = useRef(false);
 	const [switchError, setSwitchError] = useState<string | null>(null);
@@ -587,6 +594,25 @@ export function AgentSection({
 		}
 		if (outcome !== "settings-busy") void readPrompts();
 		return outcome;
+	}
+
+	/** Create a skill (custom segment): the POST writes the file AND turns
+	 *  the switch on in one server operation; the client only refreshes the
+	 *  list. Refresh failures are silent here — the dialog already closed,
+	 *  and the list re-reads on the next settings-saved signal anyway. */
+	async function createSkill(agent: PromptAgentChoice, name: string, text: string): Promise<PromptCreateOutcome> {
+		try {
+			const res = await fetch("/api/settings/prompts/custom", {
+				method: "POST",
+				headers: { "content-type": "application/json" },
+				body: JSON.stringify({ agent, name, text }),
+			});
+			if (!res.ok) return "save-failed";
+		} catch {
+			return "save-failed";
+		}
+		void readPrompts();
+		return "saved";
 	}
 
 		/** The search-engine menu row — label + the quiet live-key mark. */
@@ -1015,7 +1041,11 @@ export function AgentSection({
 			</SettingsGroup>
 
 			<SettingsGroup label="系统提示词" testid="group-prompts">
-				<p className="text-xs text-muted-foreground">用开关在默认版本与你保存的覆盖版本之间切换。</p>
+				<div className="flex flex-wrap items-center justify-between gap-2">
+					<p className="text-xs text-muted-foreground">用开关在默认版本与你保存的覆盖版本之间切换。</p>
+					{prompts && <Button ref={addSkillButton} type="button" size="xs" variant="outline" data-testid="add-skill-button"
+						onClick={() => setOpenSegment({ mode: "create", row: addSkillButton.current ?? document.body })}>+ 添加技能</Button>}
+				</div>
 				{promptListStatus !== "ready" && <div className="flex items-center gap-2">
 					{promptListStatus === "failed" ? <p role="alert" className="text-xs text-error">无法加载提示词片段。</p> :
 						<p role="status" className="text-xs text-muted-foreground">{prompts ? "正在刷新提示词片段…" : "正在加载提示词片段…"}</p>}
@@ -1033,6 +1063,7 @@ export function AgentSection({
 								{section.segments.map((info) => <PromptSegmentRow key={info.path}
 									path={info.path} usageHint={info.usageHint} hasOverride={info.overrideText !== null} enabled={info.enabled}
 									busy={promptListStatus !== "ready"} switching={switchPending} error={switchError === info.path ? "无法切换提示词版本。" : undefined}
+									custom={info.custom}
 									onView={row => setOpenSegment({ info, mode: "view", row })}
 									onEdit={row => setOpenSegment({ info, mode: "edit", row })}
 									onToggle={(on) => void switchSegment(info.path, on)}
@@ -1042,12 +1073,21 @@ export function AgentSection({
 					</div>
 				)}
 			</SettingsGroup>
-			{openSegment && <PromptSegmentDialog
-				name={promptSegmentName(openSegment.info.path)} returnFocusFallback={openSegment.row} source={openSegment.info.sourceText} override={openSegment.info.overrideText} mode={openSegment.mode}
-				onSave={(text, writeText) => saveSegment(openSegment.info.path, text, writeText)}
-				onDelete={() => deleteSegment(openSegment.info.path)}
-				onClose={() => setOpenSegment(null)}
-			/>}
+			{openSegment && (openSegment.mode === "create"
+				? <PromptSegmentDialog
+					name="新技能" returnFocusFallback={openSegment.row} source="" override={null} mode="create"
+					onCreate={(agent, name, text) => createSkill(agent, name, text)}
+					onSave={async () => "save-failed"}
+					onDelete={async () => "deleted"}
+					onClose={() => setOpenSegment(null)}
+				/>
+				: <PromptSegmentDialog
+					name={promptSegmentName(openSegment.info.path)} returnFocusFallback={openSegment.row} source={openSegment.info.sourceText} override={openSegment.info.overrideText} mode={openSegment.mode}
+					custom={openSegment.info.custom}
+					onSave={(text, writeText) => saveSegment(openSegment.info.path, text, writeText)}
+					onDelete={() => deleteSegment(openSegment.info.path)}
+					onClose={() => setOpenSegment(null)}
+				/>)}
 		</>
 	);
 }
